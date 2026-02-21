@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page" style="max-width: 480px; margin: 0 auto; padding: 32px;">
+    <h1 style="font-family: 'Cormorant Garamond', serif; font-size: 1.5rem; font-weight: 600; color: var(--text); margin: 0 0 24px;">Добавить мастера</h1>
+    <form method="post" style="display: flex; flex-direction: column; gap: 16px;">
+        {% csrf_token %}
+        {% if form.non_field_errors %}<ul style="list-style:none;padding:0;color:var(--cuty-error);">{% for e in form.non_field_errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+        <div>
+            <label style="display: block; margin-bottom: 8px; font-size: 0.9rem; color: var(--text-muted);">Имя мастера</label>
+            <input type="text" name="name" value="{{ form.name.value|default:'' }}" required placeholder="Как зовут мастера" style="width: 100%; padding: 14px 18px; border: 1px solid var(--border); border-radius: var(--radius-sm);">
+        </div>
+        <div>
+            <label style="display: block; margin-bottom: 8px; font-size: 0.9rem; color: var(--text-muted);">Ссылка на профиль</label>
+            <input type="text" name="slug" value="{{ form.slug.value|default:'' }}" placeholder="anna-manikur" style="width: 100%; padding: 14px 18px; border: 1px solid var(--border); border-radius: var(--radius-sm);">
+            {% if form.slug.errors %}<p style="color: var(--cuty-error); font-size: 0.85rem; margin-top: 4px;">{{ form.slug.errors.0 }}</p>{% endif %}
+        </div>
+        <div>
+            <label style="display: block; margin-bottom: 8px; font-size: 0.9rem; color: var(--text-muted);">Специализация</label>
+            <input type="text" name="specialty" value="{{ form.specialty.value|default:'' }}" placeholder="Маникюр, педикюр..." style="width: 100%; padding: 14px 18px; border: 1px solid var(--border); border-radius: var(--radius-sm);">
+        </div>
+        <div>
+            <label style="display: block; margin-bottom: 8px; font-size: 0.9rem; color: var(--text-muted);">Телефон</label>
+            <input type="tel" name="phone" value="{{ form.phone.value|default:'' }}" placeholder="+7 (999) 123-45-67" style="width: 100%; padding: 14px 18px; border: 1px solid var(--border); border-radius: var(--radius-sm);">
+        </div>
+        <button type="submit" class="cuty-btn">Добавить</button>
+    </form>
+    <p style="margin-top: 24px;"><a href="{% url 'cabinet' %}" style="color: var(--accent);">← В кабинет</a></p>
+</div>
+{% endblock %}

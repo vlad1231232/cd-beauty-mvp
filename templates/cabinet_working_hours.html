@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page glass-card" style="max-width: 400px; margin: 0 auto; padding: 32px;">
+    <h1 style="font-family: 'Cormorant Garamond', serif; font-size: 1.5rem; font-weight: 600; color: var(--text); margin: 0 0 24px;">Рабочее время</h1>
+    <form method="post" style="display: flex; flex-direction: column; gap: 16px;">
+        {% csrf_token %}
+        <div>
+            <label style="display: block; margin-bottom: 8px; font-size: 0.9rem; color: var(--text-muted);">Работа с</label>
+            <input type="time" name="work_from" value="{{ form.work_from.value|default:master.work_from|time:'H:i' }}" step="1800" style="width: 100%; padding: 14px 18px; border: 1px solid var(--border); border-radius: var(--radius-sm);">
+        </div>
+        <div>
+            <label style="display: block; margin-bottom: 8px; font-size: 0.9rem; color: var(--text-muted);">Работа до</label>
+            <input type="time" name="work_to" value="{{ form.work_to.value|default:master.work_to|time:'H:i' }}" step="1800" style="width: 100%; padding: 14px 18px; border: 1px solid var(--border); border-radius: var(--radius-sm);">
+        </div>
+        <button type="submit" class="cuty-btn">Сохранить</button>
+    </form>
+    <p style="margin-top: 24px;"><a href="{% url 'cabinet' %}" style="color: var(--accent);">← В кабинет</a></p>
+</div>
+{% endblock %}

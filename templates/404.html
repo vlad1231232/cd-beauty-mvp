@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Страница не найдена — Ваш Запись{% endblock %}
+{% block content %}
+<div class="container py-5 text-center">
+    <h1 class="display-4 fw-bold mb-3">404</h1>
+    <p class="lead text-muted">Страница не найдена</p>
+    <p class="text-muted mb-4">Запрашиваемая страница не существует или была перемещена.</p>
+    <a href="{% url 'home' %}" class="btn btn-primary">На главную</a>
+</div>
+{% endblock %}

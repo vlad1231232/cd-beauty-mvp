@@ -1,0 +1,132 @@
+{% if pending_review_appointment %}
+<div id="review-modal-overlay" class="review-modal-overlay is-open" aria-hidden="false">
+    <div class="review-modal-backdrop" data-close-review-modal></div>
+    <div class="review-modal">
+        <div class="review-modal-header">
+            <h2>Оцените визит</h2>
+            <button type="button" class="review-modal-close" data-close-review-modal aria-label="Закрыть">×</button>
+        </div>
+        <p class="review-modal-subtitle">Запись к <strong>{{ pending_review_appointment.master.name }}</strong> от {{ pending_review_appointment.date|date:"d.m.Y" }} выполнена. Оставьте отзыв:</p>
+        <form method="post" action="{% url 'submit_review' %}" class="review-modal-form">
+            {% csrf_token %}
+            <input type="hidden" name="appointment_id" value="{{ pending_review_appointment.id }}">
+            <div class="review-rating">
+                <label class="review-rating-label">Оценка</label>
+                <div class="review-stars" id="review-stars-container" data-rating="0">
+                    {% for i in "12345" %}
+                    <label class="star-label">
+                        <input type="radio" name="rating" value="{{ forloop.counter }}" required>
+                        <span class="star">★</span>
+                    </label>
+                    {% endfor %}
+                </div>
+            </div>
+            <div class="review-text">
+                <label for="review-text">Текст отзыва (необязательно)</label>
+                <textarea name="text" id="review-text" rows="3" placeholder="Расскажите о визите..."></textarea>
+            </div>
+            <button type="submit" class="review-submit cuty-btn">Отправить отзыв</button>
+        </form>
+    </div>
+</div>
+<style>
+.review-modal-overlay {
+    position: fixed; inset: 0; z-index: 1001;
+    display: flex; align-items: center; justify-content: center;
+    padding: 24px; opacity: 0; visibility: hidden;
+    transition: opacity 0.25s, visibility 0.25s;
+}
+.review-modal-overlay.is-open { opacity: 1; visibility: visible; }
+.review-modal-backdrop {
+    position: absolute; inset: 0;
+    background: rgba(74,72,69,0.5);
+    cursor: pointer;
+}
+.review-modal {
+    position: relative; z-index: 1;
+    width: 100%; max-width: 440px;
+    background: rgba(248, 245, 240, 0.35);
+    border-radius: 20px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.15);
+    border: 1px solid rgba(255,255,255,0.18);
+    backdrop-filter: blur(12px) saturate(180%);
+    padding: 28px 32px;
+}
+.review-modal-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 16px;
+}
+.review-modal-header h2 {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1.5rem; font-weight: 600;
+    margin: 0; color: var(--cuty-text);
+}
+.review-modal-close {
+    width: 36px; height: 36px;
+    border: none; background: transparent;
+    font-size: 1.5rem; color: var(--cuty-muted);
+    cursor: pointer; line-height: 1;
+    border-radius: var(--cuty-radius-xs);
+}
+.review-modal-close:hover { color: var(--cuty-text); }
+.review-modal-subtitle {
+    font-size: 0.95rem; color: var(--cuty-muted);
+    margin: 0 0 24px; line-height: 1.4;
+}
+.review-modal-form label { display: block; margin-bottom: 8px; font-size: 0.9rem; color: var(--cuty-muted); font-weight: 500; }
+.review-rating { margin-bottom: 20px; }
+.review-stars {
+    display: flex; gap: 8px; margin-top: 8px;
+}
+.star-label { cursor: pointer; }
+.star-label input { display: none; }
+.star {
+    display: inline-block;
+    font-size: 2rem;
+    color: var(--cuty-border);
+    transition: color 0.2s;
+}
+.star-label .star { color: var(--cuty-border); }
+.review-stars[data-rating="1"] .star-label:nth-child(1) .star,
+.review-stars[data-rating="2"] .star-label:nth-child(-n+2) .star,
+.review-stars[data-rating="3"] .star-label:nth-child(-n+3) .star,
+.review-stars[data-rating="4"] .star-label:nth-child(-n+4) .star,
+.review-stars[data-rating="5"] .star-label:nth-child(-n+5) .star { color: #E8C547; }
+.star-label:hover .star { color: #E8C547; }
+.star-label:hover ~ .star-label .star { color: var(--cuty-border); }
+.review-text textarea {
+    width: 100%; padding: 12px 16px;
+    border: 1px solid var(--cuty-border);
+    border-radius: var(--cuty-radius-sm);
+    font-size: 1rem; font-family: inherit;
+    resize: vertical; margin-top: 8px;
+}
+.review-text textarea:focus { outline: none; border-color: var(--cuty-accent); }
+.review-submit { width: 100%; margin-top: 24px; padding: 14px; }
+</style>
+<script>
+(function() {
+    var overlay = document.getElementById('review-modal-overlay');
+    if (!overlay) return;
+    var starsContainer = document.getElementById('review-stars-container');
+    if (starsContainer) {
+        starsContainer.querySelectorAll('input[name="rating"]').forEach(function(radio) {
+            radio.addEventListener('change', function() {
+                starsContainer.setAttribute('data-rating', this.value);
+            });
+            if (radio.checked) starsContainer.setAttribute('data-rating', radio.value);
+        });
+    }
+    function close() {
+        overlay.classList.remove('is-open');
+        overlay.setAttribute('aria-hidden', 'true');
+    }
+    overlay.querySelectorAll('[data-close-review-modal]').forEach(function(el) {
+        el.addEventListener('click', close);
+    });
+    overlay.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') close();
+    });
+})();
+</script>
+{% endif %}

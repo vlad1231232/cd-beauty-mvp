@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page cabinet-stats-page" style="max-width: 900px; margin: 0 auto; padding: 32px;">
+    <h1 style="font-family: 'Cormorant Garamond', serif; font-size: 1.75rem; font-weight: 600; color: var(--text); margin: 0 0 8px;">Статистика и аналитика</h1>
+    <p style="color: var(--text-muted); font-size: 0.95rem; margin-bottom: 24px;">{{ salon.name }}{% if selected_master %} — {{ selected_master.name }}{% endif %}</p>
+
+    <!-- Вкладки периода -->
+    <div class="stats-period-tabs" style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px;">
+        <a href="{% url 'cabinet_stats' %}?date_from={{ first_day_cur|date:'Y-m-d' }}&date_to={{ today|date:'Y-m-d' }}{% if selected_master %}&master_id={{ selected_master.id }}{% endif %}" class="stats-period-tab {% if period_tab == 'current_month' %}stats-period-tab--active{% endif %}">Текущий месяц</a>
+        <a href="{% url 'cabinet_stats' %}?date_from={{ first_day_prev|date:'Y-m-d' }}&date_to={{ last_day_prev|date:'Y-m-d' }}{% if selected_master %}&master_id={{ selected_master.id }}{% endif %}" class="stats-period-tab {% if period_tab == 'prev_month' %}stats-period-tab--active{% endif %}">Предыдущий месяц</a>
+        <a href="{% url 'cabinet_stats' %}?period=custom&date_from={{ date_from|date:'Y-m-d' }}&date_to={{ date_to|date:'Y-m-d' }}{% if selected_master %}&master_id={{ selected_master.id }}{% endif %}" class="stats-period-tab {% if period_tab == 'custom' %}stats-period-tab--active{% endif %}">Определённый период</a>
+    </div>
+
+    <!-- Форма выбора периода (показывается при «Определённый период») -->
+    {% if period_tab == 'custom' %}
+    <form method="get" action="{% url 'cabinet_stats' %}" class="stats-filters" style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; margin-bottom: 24px; padding: 20px; background: var(--bg-card); border-radius: var(--radius); border: 1px solid var(--border);">
+        <input type="hidden" name="period" value="custom">
+        <div>
+            <label style="display: block; font-size: 0.85rem; color: var(--text-muted); margin-bottom: 4px;">С</label>
+            <input type="date" name="date_from" value="{{ date_from|date:'Y-m-d' }}" style="padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm);">
+        </div>
+        <div>
+            <label style="display: block; font-size: 0.85rem; color: var(--text-muted); margin-bottom: 4px;">По</label>
+            <input type="date" name="date_to" value="{{ date_to|date:'Y-m-d' }}" style="padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm);">
+        </div>
+        {% if not selected_master and salon_masters|length > 1 %}
+        <input type="hidden" name="master_id" value="">
+        {% endif %}
+        {% if selected_master %}
+        <input type="hidden" name="master_id" value="{{ selected_master.id }}">
+        {% endif %}
+        <button type="submit" class="cuty-btn" style="padding: 8px 20px;">Показать</button>
+    </form>
+    {% endif %}
+
+    <!-- Выбор мастера (вкладки) -->
+    <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px;">
+        <a href="{% url 'cabinet_stats' %}?date_from={{ date_from|date:'Y-m-d' }}&date_to={{ date_to|date:'Y-m-d' }}{% if period_tab == 'custom' %}&period=custom{% endif %}" class="stats-master-tab {% if not selected_master %}stats-master-tab--active{% endif %}">Все</a>
+        {% for m in salon_masters %}
+        <a href="{% url 'cabinet_stats' %}?date_from={{ date_from|date:'Y-m-d' }}&date_to={{ date_to|date:'Y-m-d' }}&master_id={{ m.id }}{% if period_tab == 'custom' %}&period=custom{% endif %}" class="stats-master-tab {% if selected_master.id == m.id %}stats-master-tab--active{% endif %}">{{ m.name }}</a>
+        {% endfor %}
+    </div>
+
+    <!-- Количество записей за период -->
+    <section class="stats-card" style="margin-bottom: 24px;">
+        <h2 style="font-size: 1.1rem; margin: 0 0 16px; color: var(--text);">Записи за период</h2>
+        <p style="font-size: 1.5rem; font-weight: 600; color: var(--text); margin: 0;">{{ total_count }}</p>
+        <p style="font-size: 0.9rem; color: var(--text-muted); margin: 4px 0 0;">всего записей с {{ date_from|date:"d.m.Y" }} по {{ date_to|date:"d.m.Y" }}</p>
+    </section>
+
+    <!-- Процент явки / отмен -->
+    <section class="stats-card" style="margin-bottom: 24px;">
+        <h2 style="font-size: 1.1rem; margin: 0 0 16px; color: var(--text);">Явка и отмены</h2>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+            <div style="background: var(--cuty-accent-soft); padding: 20px; border-radius: var(--radius-sm); border: 1px solid var(--accent);">
+                <p style="margin: 0 0 4px; color: var(--text-muted); font-size: 0.9rem;">Выполнено (явка)</p>
+                <p style="margin: 0; font-size: 1.5rem; font-weight: 600; color: var(--text);">{{ completed_count }} записей — {{ show_pct }}%</p>
+            </div>
+            <div style="background: var(--bg-card); padding: 20px; border-radius: var(--radius-sm); border: 1px solid var(--border);">
+                <p style="margin: 0 0 4px; color: var(--text-muted); font-size: 0.9rem;">Отменено</p>
+                <p style="margin: 0; font-size: 1.5rem; font-weight: 600; color: var(--text);">{{ cancelled_count }} записей — {{ cancel_pct }}%</p>
+            </div>
+        </div>
+        <p style="font-size: 0.85rem; color: var(--text-muted); margin: 12px 0 0;">Проценты от числа записей с итогом (выполнена или отменена).</p>
+    </section>
+
+    <!-- Самые популярные услуги -->
+    <section class="stats-card" style="margin-bottom: 24px;">
+        <h2 style="font-size: 1.1rem; margin: 0 0 16px; color: var(--text);">Популярные услуги</h2>
+        {% if popular_services %}
+        <ul style="list-style: none; padding: 0; margin: 0;">
+            {% for s in popular_services %}
+            <li style="display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--border); gap: 12px;">
+                {% if s.image %}<img src="{{ s.image.url }}" alt="" style="width: 40px; height: 40px; object-fit: cover; border-radius: 8px; flex-shrink: 0;">{% endif %}
+                <span style="flex: 1;">{{ s.name }}</span>
+                <strong style="color: var(--accent);">{{ s.apt_count }} записей</strong>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p style="color: var(--text-muted);">За выбранный период нет выполненных записей по услугам.</p>
+        {% endif %}
+    </section>
+
+    <!-- Загрузка по дням недели -->
+    <section class="stats-card" style="margin-bottom: 24px;">
+        <h2 style="font-size: 1.1rem; margin: 0 0 16px; color: var(--text);">Загрузка по дням недели</h2>
+        {% if by_weekday %}
+        <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end;">
+            {% for w in by_weekday %}
+            <div style="text-align: center; min-width: 48px;">
+                <div style="height: {% widthratio w.count max_weekday_count 120 %}px; min-height: {% if w.count %}8{% else %}0{% endif %}px; max-height: 120px; background: var(--cuty-accent); border-radius: var(--radius-sm); width: 40px; margin: 0 auto 8px;" title="{{ w.count }} записей"></div>
+                <span style="font-size: 0.85rem; color: var(--text-muted);">{{ w.day }}</span>
+                <br><span style="font-size: 0.8rem; font-weight: 600;">{{ w.count }}</span>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p style="color: var(--text-muted);">Нет данных за выбранный период.</p>
+        {% endif %}
+    </section>
+
+    <!-- Загрузка по времени суток -->
+    <section class="stats-card" style="margin-bottom: 24px;">
+        <h2 style="font-size: 1.1rem; margin: 0 0 16px; color: var(--text);">Загрузка по времени суток</h2>
+        {% if by_hour %}
+        <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end;">
+            {% for h in by_hour %}
+            <div style="text-align: center; min-width: 36px;">
+                <div style="height: {% widthratio h.count max_hour_count 100 %}px; min-height: {% if h.count %}6{% else %}0{% endif %}px; max-height: 100px; background: var(--accent); border-radius: 4px; width: 28px; margin: 0 auto 6px;" title="{{ h.hour }}:00 — {{ h.count }} записей"></div>
+                <span style="font-size: 0.75rem; color: var(--text-muted);">{{ h.hour }}:00</span>
+                <br><span style="font-size: 0.75rem; font-weight: 600;">{{ h.count }}</span>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p style="color: var(--text-muted);">Нет данных за выбранный период.</p>
+        {% endif %}
+    </section>
+
+    <p style="margin-top: 24px;"><a href="{% url 'cabinet' %}" style="color: var(--accent);">← В кабинет</a></p>
+</div>
+<style>
+.cabinet-stats-page .stats-card { background: var(--bg-card); padding: 24px; border-radius: var(--radius); border: 1px solid var(--border); }
+.stats-period-tab { display: inline-block; padding: 10px 18px; border-radius: var(--radius-sm); text-decoration: none; font-size: 0.95rem; font-weight: 500; background: var(--bg-card); border: 1px solid var(--border); color: var(--text); }
+.stats-period-tab:hover { background: var(--cuty-accent-soft); border-color: var(--accent); }
+.stats-period-tab--active { background: var(--cuty-accent); color: white; border-color: var(--cuty-accent); }
+.stats-master-tab { display: inline-block; padding: 10px 16px; border-radius: var(--radius-sm); text-decoration: none; font-size: 0.95rem; background: var(--bg-card); border: 1px solid var(--border); color: var(--text); }
+.stats-master-tab:hover { background: var(--cuty-accent-soft); border-color: var(--accent); }
+.stats-master-tab--active { background: var(--cuty-accent); color: white; border-color: var(--cuty-accent); }
+@media (max-width: 600px) {
+    .cabinet-stats-page section[style*="grid-template-columns: 1fr 1fr"] { grid-template-columns: 1fr; }
+}
+</style>
+{% endblock %}

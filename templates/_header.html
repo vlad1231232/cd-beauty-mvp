@@ -1,0 +1,48 @@
+<header class="cuty-header xmeld-header">
+    <div class="xmeld-header-inner">
+        <a href="{% url 'home' %}" class="xmeld-logo">xmeld</a>
+        <div class="xmeld-header-right">
+            <div class="xmeld-menu-wrapper">
+                <button type="button" class="xmeld-menu-link" id="xmeldMenuToggle">
+                    Меню • Услуги
+                </button>
+                <div class="xmeld-menu-dropdown" id="xmeldMenu" aria-hidden="true">
+                    <a href="{% url 'salon_list' %}">Все салоны</a>
+                    {% if user.is_authenticated %}
+                        <a href="{% url 'cabinet' %}">Личный кабинет</a>
+                        <a href="{% url 'my_salon_entry' %}">Мой салон</a>
+                        <span class="xmeld-menu-user">{{ user.first_name|default:user.email }}</span>
+                        <a href="{% url 'master_logout' %}">Выход</a>
+                    {% else %}
+                        <a href="#" data-open-modal="register">Регистрация</a>
+                        <a href="#" data-open-modal="login">Войти</a>
+                        <a href="#" data-open-modal="register-master">Я мастер</a>
+                    {% endif %}
+                </div>
+            </div>
+            <a href="{% url 'cabinet' %}" class="xmeld-book-btn">Личный кабинет</a>
+        </div>
+    </div>
+</header>
+<script>
+(function() {
+    var toggle = document.getElementById('xmeldMenuToggle');
+    var menu = document.getElementById('xmeldMenu');
+    if (!toggle || !menu) return;
+    function closeMenu() {
+        menu.classList.remove('is-open');
+        menu.setAttribute('aria-hidden', 'true');
+    }
+    toggle.addEventListener('click', function(e) {
+        e.stopPropagation();
+        var isOpen = menu.classList.toggle('is-open');
+        menu.setAttribute('aria-hidden', isOpen ? 'false' : 'true');
+    });
+    document.addEventListener('click', function(e) {
+        if (!menu.contains(e.target) && e.target !== toggle) {
+            closeMenu();
+        }
+    });
+})();
+</script>
+{% include "_bottom_nav.html" %}

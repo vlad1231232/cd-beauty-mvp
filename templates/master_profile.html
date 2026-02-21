@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ master.name }} — Ваш Запись</title>
+    {% include "_cuty_styles.html" %}
+    <style>
+        .page { max-width: 600px; margin: 0 auto; padding: 32px; }
+        .back-link { color: var(--text-muted); text-decoration: none; font-size: 0.95rem; margin-bottom: 24px; display: inline-block; }
+        .back-link:hover { color: var(--accent); }
+        .master-header { margin-bottom: 32px; }
+        .master-name { font-family: 'Cormorant Garamond', serif; font-size: 2rem; font-weight: 600; color: var(--text); margin: 0 0 8px; }
+        .master-specialty { color: var(--text-muted); font-size: 1rem; margin-bottom: 16px; }
+        .master-desc { color: var(--text); line-height: 1.6; margin-bottom: 24px; }
+        .services-list { display: flex; flex-direction: column; gap: 12px; margin-bottom: 24px; }
+        .service-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px 20px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+        }
+        .service-item span { color: var(--text); }
+        .service-item .price { color: var(--accent); font-weight: 500; }
+        .btn-book { display: inline-block; padding: 14px 28px; background: var(--accent); color: white; border-radius: var(--radius-sm); font-weight: 500; font-size: 1rem; text-decoration: none; }
+        .btn-book:hover { background: var(--cuty-accent-hover); color: white; }
+    </style>
+</head>
+<body>
+    {% include "_blob_background.html" %}
+    {% include "_header.html" %}
+    <div class="page">
+        <a href="{% if master.salon %}{% url 'salon_detail' master.salon.slug %}{% else %}{% url 'home' %}{% endif %}" class="back-link">← Назад</a>
+        <div class="master-header">
+            <h1 class="master-name">{{ master.name }}</h1>
+            {% if master.specialty %}<p class="master-specialty">{{ master.specialty }}</p>{% endif %}
+            {% if master.description %}<p class="master-desc">{{ master.description }}</p>{% endif %}
+        </div>
+        {% if services %}
+        <h2 style="font-size: 1.1rem; margin-bottom: 16px; color: var(--text);">Услуги</h2>
+        <div class="services-list">
+            {% for service in services %}
+            <div class="service-item" style="display: flex; align-items: center; gap: 12px;">
+                {% if service.image %}<img src="{{ service.image.url }}" alt="" style="width: 48px; height: 48px; object-fit: cover; border-radius: 8px; flex-shrink: 0;">{% endif %}
+                <span>{{ service.name }}</span>
+                <span class="price">{{ service.price }} ₽</span>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        <a href="{% url 'book' master.id %}" class="btn-book">Записаться</a>
+    </div>
+    {% include "_auth_modals.html" %}
+    {% include "_review_modal.html" %}
+</body>
+</html>

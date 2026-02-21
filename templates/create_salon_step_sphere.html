@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="wizard-page">
+    <div class="wizard-modal">
+        <div class="wizard-header">
+            <h2>Выберите сферу деятельности</h2>
+            <a href="{% url 'cabinet' %}" class="wizard-close" title="Закрыть">×</a>
+        </div>
+        <form method="post" class="wizard-body">
+            {% csrf_token %}
+            <div class="sphere-cards">
+                {% for sphere in spheres %}
+                <label class="sphere-card">
+                    <input type="radio" name="sphere_id" value="{{ sphere.id }}" required>
+                    <span class="sphere-icon">{{ sphere.icon|default:"●" }}</span>
+                    <span class="sphere-name">{{ sphere.name }}</span>
+                    <span class="sphere-desc">{{ sphere.description }}</span>
+                </label>
+                {% endfor %}
+            </div>
+            {% if messages %}
+            <ul class="errorlist">
+                {% for m in messages %}{% if m.tags == 'error' %}<li>{{ m }}</li>{% endif %}{% endfor %}
+            </ul>
+            {% endif %}
+            <div class="wizard-footer">
+                <a href="{% url 'cabinet' %}" class="btn-outline">Назад</a>
+                <button type="submit" class="btn-primary">Продолжить</button>
+            </div>
+        </form>
+    </div>
+</div>
+<style>
+.sphere-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 16px; margin-bottom: 24px; }
+.sphere-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px 16px;
+    border: 2px solid var(--cuty-border);
+    border-radius: var(--cuty-radius-sm);
+    cursor: pointer;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+.sphere-card:hover { border-color: var(--cuty-accent-soft); }
+.sphere-card input { display: none; }
+.sphere-card input:checked + .sphere-icon,
+.sphere-card input:checked ~ .sphere-name { color: var(--cuty-accent); }
+.sphere-card:has(input:checked) {
+    border-color: var(--cuty-accent);
+    box-shadow: 0 0 0 2px var(--cuty-accent-soft);
+}
+.sphere-icon { font-size: 2rem; margin-bottom: 8px; color: var(--cuty-muted); }
+.sphere-name { font-weight: 600; font-size: 1rem; color: var(--cuty-text); text-align: center; margin-bottom: 4px; }
+.sphere-desc { font-size: 0.75rem; color: var(--cuty-muted); text-align: center; line-height: 1.3; }
+.errorlist { list-style: none; padding: 0; margin: 0 0 16px; color: var(--cuty-error); font-size: 0.9rem; }
+</style>
+{% endblock %}

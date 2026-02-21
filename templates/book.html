@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Запись к {{ master.name }} — BeautyMaster</title>
+    {% include "_cuty_styles.html" %}
+    <style>
+        body { padding: 40px 24px; }
+        @media (max-width: 768px) {
+            body { padding: 24px 16px; }
+            .page { padding-top: 16px !important; }
+            input, textarea { font-size: 16px !important; min-height: 48px; }
+            button { min-height: 48px; }
+        }
+        .page { position: relative; max-width: 480px; margin: 0 auto; }
+        .back-link {
+            display: inline-block;
+            margin-bottom: 24px;
+            color: var(--text-muted);
+            text-decoration: none;
+            font-size: 0.95rem;
+        }
+        .back-link:hover { color: var(--accent); }
+        .container {
+            background: var(--bg-card);
+            padding: 40px;
+            border-radius: var(--radius);
+            border: 1px solid var(--border);
+            box-shadow: 0 4px 24px rgba(74,72,69,0.08);
+        }
+        h1 {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.75rem;
+            font-weight: 600;
+            text-align: center;
+            color: var(--text);
+            margin: 0 0 28px;
+        }
+        .error { color: var(--cuty-error); text-align: center; margin-bottom: 20px; font-size: 0.95rem; }
+        label { display: block; margin: 16px 0 8px; font-size: 0.9rem; color: var(--text-muted); font-weight: 500; }
+        label:first-of-type { margin-top: 0; }
+        input, textarea {
+            width: 100%;
+            padding: 14px 18px;
+            margin-bottom: 4px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            font-size: 1rem;
+            font-family: inherit;
+            background: var(--bg);
+            color: var(--text);
+        }
+        input::placeholder, textarea::placeholder { color: var(--text-muted); opacity: 0.7; }
+        input:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--cuty-accent-soft); }
+        .service-item {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            margin-bottom: 12px;
+            padding: 14px 18px;
+            background: var(--bg);
+            border-radius: var(--radius-xs);
+            border: 1px solid var(--border);
+            color: var(--text);
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .service-item:hover { border-color: var(--accent); background: var(--cuty-accent-soft); }
+        .service-item.selected {
+            border-color: var(--accent);
+            background: var(--cuty-accent-soft);
+            box-shadow: 0 0 0 2px var(--cuty-accent-soft);
+        }
+        button {
+            width: 100%;
+            padding: 16px;
+            background: var(--accent);
+            color: white;
+            border: none;
+            border-radius: var(--radius-sm);
+            font-size: 1rem;
+            font-family: inherit;
+            font-weight: 500;
+            cursor: pointer;
+            margin-top: 24px;
+            transition: background 0.2s;
+        }
+        button:hover { background: var(--cuty-accent-hover); }
+        .time-hint {
+            font-size: 0.9rem;
+            color: var(--cuty-muted);
+            margin: 4px 0 8px;
+        }
+        .time-slots-wrap {
+            margin-bottom: 12px;
+        }
+        .time-slots-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
+            gap: 8px;
+        }
+        .time-slot {
+            padding: 8px 10px;
+            border-radius: var(--radius-xs);
+            border: 1px solid var(--cuty-border);
+            background: #fff;
+            font-size: 0.9rem;
+            color: var(--text);
+            cursor: pointer;
+            text-align: center;
+            transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+        }
+        .time-slot.occupied {
+            background: #f5f5f5;
+            color: var(--cuty-muted);
+            border-style: dashed;
+            cursor: not-allowed;
+        }
+        .time-slot.selected {
+            border-color: var(--accent);
+            background: var(--cuty-accent-soft);
+            box-shadow: 0 0 0 1px var(--cuty-accent-soft);
+        }
+        .time-legend {
+            font-size: 0.8rem;
+            color: var(--cuty-muted);
+            margin: 6px 0 0;
+        }
+        .time-legend-free,
+        .time-legend-busy {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 999px;
+            margin-right: 4px;
+        }
+        .time-legend-free {
+            background: #e8f5e9;
+            border: 1px solid var(--accent);
+        }
+        .time-legend-busy {
+            background: #f5f5f5;
+            border: 1px dashed var(--cuty-border);
+        }
+    </style>
+</head>
+<body>
+    {% include "_blob_background.html" %}
+    {% include "_header.html" %}
+    <div class="page" style="padding-top: 24px;">
+        <a href="{% if master.salon %}{% url 'salon_detail' master.salon.slug %}{% else %}{% url 'home' %}{% endif %}" class="back-link">← Назад</a>
+        <div class="container glass-card" style="padding: 24px 28px 32px; border-radius: 24px; margin-top: 16px;">
+            <h1>Запись к {{ master.name }}</h1>
+            {% if error %}<p class="error">{{ error }}</p>{% endif %}
+            <form method="post">
+                {% csrf_token %}
+                <label>Ваше имя *</label>
+                <input type="text" name="name" value="{{ preset_name }}" required placeholder="Как к вам обращаться?">
+                <label>Телефон *</label>
+                <input type="tel" name="phone" value="{{ preset_phone }}" required placeholder="+7 (999) 123-45-67">
+                <label>Дата *</label>
+                <input type="date" name="date" value="{{ preset_date }}" required {% if today %}min="{{ today }}"{% endif %}>
+                <label>Время *</label>
+                <p class="time-hint" id="bookTimeHint">Выберите дату — появятся свободные и занятые слоты.</p>
+                <div class="time-slots-wrap" id="bookTimeSlotsWrap" style="display:none;">
+                    <div class="time-slots-grid" id="bookTimeSlotsGrid"></div>
+                    <p class="time-legend"><span class="time-legend-free"></span> — свободно, <span class="time-legend-busy"></span> — занято</p>
+                </div>
+                <input type="hidden" name="time" id="bookTimeInput" required>
+                {% if services %}
+                <label>Услуги</label>
+                <div id="servicesInputs"></div>
+                <div class="services-list">
+                    {% for service in services %}
+                    <div class="service-item" data-service-id="{{ service.id }}" data-service-name="{{ service.name }}" data-service-price="{{ service.price }}" tabindex="0" role="button" style="display: flex; align-items: center; gap: 12px;">
+                        {% if service.image %}<img src="{{ service.image.url }}" alt="" style="width: 48px; height: 48px; object-fit: cover; border-radius: 8px; flex-shrink: 0;">{% endif %}
+                        <span>{{ service.name }} — {{ service.price }} ₽</span>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+                <label>Комментарий</label>
+                <textarea name="comment" rows="3" placeholder="Пожелания, особенности..."></textarea>
+                <button type="submit">Записаться</button>
+            </form>
+        </div>
+    </div>
+    <script>
+        // Выбор услуг
+        {% if services %}
+        document.querySelectorAll('.service-item').forEach(item => {
+            item.addEventListener('click', function() {
+                this.classList.toggle('selected');
+                updateServicesInputs();
+            });
+            item.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    this.classList.toggle('selected');
+                    updateServicesInputs();
+                }
+            });
+        });
+        function updateServicesInputs() {
+            const container = document.getElementById('servicesInputs');
+            if (!container) return;
+            container.innerHTML = '';
+            document.querySelectorAll('.service-item.selected').forEach(item => {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'services';
+                input.value = item.dataset.serviceId;
+                container.appendChild(input);
+            });
+        }
+        {% endif %}
+
+        // Блок выбора времени как в журнале/салоне
+        (function() {
+            var dateInput = document.querySelector('input[name="date"]');
+            var timeHint = document.getElementById('bookTimeHint');
+            var timeWrap = document.getElementById('bookTimeSlotsWrap');
+            var timeGrid = document.getElementById('bookTimeSlotsGrid');
+            var timeInput = document.getElementById('bookTimeInput');
+            if (!dateInput || !timeHint || !timeWrap || !timeGrid || !timeInput) return;
+
+            function loadTimeSlots() {
+                var dateVal = dateInput.value;
+                if (!dateVal) {
+                    timeWrap.style.display = 'none';
+                    timeHint.textContent = 'Выберите дату — появятся свободные и занятые слоты.';
+                    timeInput.value = '';
+                    return;
+                }
+                timeHint.textContent = 'Загрузка слотов…';
+                timeWrap.style.display = 'block';
+                timeGrid.innerHTML = '';
+
+                var url = '/api/master/{{ master.id }}/slots/?date=' + encodeURIComponent(dateVal);
+                var serviceIds = [];
+                document.querySelectorAll('input[name="services"]').forEach(function(cb) {
+                    if (cb.checked) serviceIds.push(cb.value);
+                });
+                if (serviceIds.length) {
+                    url += '&service_ids=' + serviceIds.join(',');
+                }
+
+                fetch(url)
+                    .then(function(r) { return r.json(); })
+                    .then(function(data) {
+                        if (data.slots && data.slots.length) {
+                            timeHint.textContent = 'Выберите время (занятые слоты отмечены):';
+                            timeGrid.innerHTML = '';
+                            data.slots.forEach(function(s) {
+                                var btn = document.createElement('button');
+                                btn.type = 'button';
+                                btn.className = 'time-slot' + (s.free ? '' : ' occupied');
+                                btn.textContent = s.time + (s.free ? '' : ' занято');
+                                if (s.free) {
+                                    btn.addEventListener('click', function() {
+                                        timeGrid.querySelectorAll('.time-slot.selected').forEach(function(b) { b.classList.remove('selected'); });
+                                        btn.classList.add('selected');
+                                        timeInput.value = s.time;
+                                    });
+                                }
+                                timeGrid.appendChild(btn);
+                            });
+                        } else {
+                            timeHint.textContent = 'На эту дату нет доступных слотов (выходной или нет рабочих часов).';
+                            timeGrid.innerHTML = '';
+                            timeInput.value = '';
+                        }
+                    })
+                    .catch(function() {
+                        timeHint.textContent = 'Не удалось загрузить слоты. Попробуйте позже.';
+                        timeGrid.innerHTML = '';
+                        timeInput.value = '';
+                    });
+            }
+
+            dateInput.addEventListener('change', loadTimeSlots);
+            document.addEventListener('change', function(e) {
+                if (e.target && e.target.name === 'services') {
+                    loadTimeSlots();
+                }
+            });
+
+            // если дата уже предзаполнена — загрузим слоты сразу
+            if (dateInput.value) {
+                loadTimeSlots();
+            }
+        })();
+    </script>
+    {% include "_auth_modals.html" %}
+    {% include "_review_modal.html" %}
+</body>
+</html>

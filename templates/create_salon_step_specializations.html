@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="wizard-page">
+    <div class="wizard-modal">
+        <div class="wizard-header">
+            <h2>Выберите специализации</h2>
+            <a href="{% url 'create_salon_step_sphere' %}" class="wizard-close" title="Закрыть">×</a>
+        </div>
+        <form method="post" class="wizard-body">
+            {% csrf_token %}
+            <p class="wizard-subtitle">Сфера: <strong>{{ sphere.name }}</strong></p>
+            <div class="specialization-list">
+                {% for spec in specializations %}
+                <label class="spec-item">
+                    <input type="checkbox" name="specializations" value="{{ spec.id }}">
+                    <span class="spec-checkbox"></span>
+                    <span class="spec-name">{{ spec.name }}</span>
+                </label>
+                {% endfor %}
+            </div>
+            {% if messages %}
+            <ul class="errorlist">
+                {% for m in messages %}{% if m.tags == 'error' %}<li>{{ m }}</li>{% endif %}{% endfor %}
+            </ul>
+            {% endif %}
+            <div class="wizard-footer">
+                <a href="{% url 'create_salon_step_sphere' %}" class="btn-outline">Назад</a>
+                <button type="submit" class="btn-primary">Продолжить</button>
+            </div>
+        </form>
+    </div>
+</div>
+<style>
+.specialization-list { display: flex; flex-direction: column; gap: 12px; margin-bottom: 24px; }
+.spec-item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 18px;
+    border: 1px solid var(--cuty-border);
+    border-radius: var(--cuty-radius-sm);
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+}
+.spec-item:hover { border-color: var(--cuty-accent-soft); background: var(--cuty-bg); }
+.spec-item input { display: none; }
+.spec-checkbox {
+    width: 22px;
+    height: 22px;
+    border: 2px solid var(--cuty-border);
+    border-radius: 6px;
+    flex-shrink: 0;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.spec-item:has(input:checked) .spec-checkbox {
+    background: var(--cuty-accent);
+    border-color: var(--cuty-accent);
+    color: white;
+}
+.spec-item:has(input:checked) .spec-checkbox::after { content: '✓'; font-size: 14px; font-weight: bold; }
+.spec-item:has(input:checked) { border-color: var(--cuty-accent); }
+.spec-name { font-size: 1rem; color: var(--cuty-text); }
+.errorlist { list-style: none; padding: 0; margin: 0 0 16px; color: var(--cuty-error); font-size: 0.9rem; }
+</style>
+{% endblock %}

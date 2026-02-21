@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page" style="max-width: 720px; margin: 0 auto; padding: 32px;">
+    <h1 style="font-family: 'Cormorant Garamond', serif; font-size: 1.75rem; font-weight: 600; color: var(--text); margin: 0 0 24px;">Редактировать салон</h1>
+    {% for message in messages %}
+    <div style="margin-bottom: 16px; padding: 12px 16px; background: var(--cuty-success); color: white; border-radius: var(--radius-sm);">{{ message }}</div>
+    {% endfor %}
+
+    {% if can_edit_salon %}
+    <section class="edit-section" style="margin-bottom: 32px;">
+        <h2 style="font-size: 1.1rem; margin: 0 0 16px; color: var(--text);">Основная информация</h2>
+        <form method="post" style="display: flex; flex-direction: column; gap: 20px;">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" value="edit">
+            <div>
+                <label style="display: block; margin-bottom: 8px; font-size: 0.9rem; color: var(--text-muted);">Название</label>
+                <input type="text" name="name" value="{{ salon.name }}" required style="width: 100%; padding: 14px 18px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 1rem;">
+            </div>
+            <div>
+                <label style="display: block; margin-bottom: 8px; font-size: 0.9rem; color: var(--text-muted);">Адрес</label>
+                <input type="text" name="address" value="{{ salon.address|default:'' }}" style="width: 100%; padding: 14px 18px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 1rem;">
+            </div>
+            <div>
+                <label style="display: block; margin-bottom: 8px; font-size: 0.9rem; color: var(--text-muted);">Описание</label>
+                <textarea name="description" rows="4" style="width: 100%; padding: 14px 18px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 1rem;">{{ salon.description|default:'' }}</textarea>
+            </div>
+            <div>
+                <label style="display: block; margin-bottom: 8px; font-size: 0.9rem; color: var(--text-muted);">Telegram (username или ссылка)</label>
+                <input type="text" name="telegram" value="{{ salon.telegram|default:'' }}" placeholder="@username или https://t.me/username" style="width: 100%; padding: 14px 18px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 1rem;">
+                <p style="margin: 6px 0 0; font-size: 0.85rem; color: var(--text-muted);">Укажите @username или полную ссылку — кнопка «Telegram» появится на странице салона.</p>
+            </div>
+            <div style="display: flex; gap: 12px;">
+                <button type="submit" class="cuty-btn">Сохранить</button>
+            </div>
+        </form>
+    </section>
+    {% else %}
+    <section class="edit-section" style="margin-bottom: 32px;">
+        <h2 style="font-size: 1.1rem; margin: 0 0 16px; color: var(--text);">Салон</h2>
+        <p style="margin: 0;"><strong>{{ salon.name }}</strong></p>
+        {% if salon.address %}<p style="margin: 8px 0 0; color: var(--text-muted);">{{ salon.address }}</p>{% endif %}
+        {% if salon.description %}<p style="margin: 8px 0 0; color: var(--text-muted);">{{ salon.description }}</p>{% endif %}
+    </section>
+    {% endif %}
+
+    <section class="edit-section" style="margin-bottom: 32px;">
+        <h2 style="font-size: 1.1rem; margin: 0 0 16px; color: var(--text);">Мастера</h2>
+        {% if masters_list %}
+        <ul style="list-style: none; padding: 0; margin: 0 0 20px;">
+            {% for m in masters_list %}
+            <li style="padding: 12px 16px; background: var(--cuty-bg); border-radius: var(--radius-sm); margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; gap: 12px;">
+                <span style="flex: 1;">{{ m.name }}{% if m.specialty %} — {{ m.specialty }}{% endif %}</span>
+                {% if can_edit_salon %}
+                    {% if not salon.owner_id or m.user_id != salon.owner_id %}
+                    <form method="post" action="{% url 'cabinet_remove_master' m.id %}" style="display: inline;" onsubmit="return confirm('Удалить мастера «{{ m.name|escapejs }}» из салона?');">
+                        {% csrf_token %}
+                        <button type="submit" style="padding: 6px 12px; font-size: 0.85rem; background: transparent; color: var(--cuty-error); border: 1px solid var(--cuty-error); border-radius: var(--radius-xs); cursor: pointer;">Удалить</button>
+                    </form>
+                    {% endif %}
+                {% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+        {% if can_edit_salon %}
+        <form method="post" style="display: flex; flex-direction: column; gap: 14px;">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" value="add_master">
+            {% if add_master_form.non_field_errors %}<ul style="list-style:none;padding:0;color:var(--cuty-error);font-size:0.9rem;">{% for e in add_master_form.non_field_errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+            <div>
+                <label style="display: block; margin-bottom: 6px; font-size: 0.9rem; color: var(--text-muted);">Имя мастера</label>
+                <input type="text" name="name" value="{{ add_master_form.name.value|default:'' }}" required placeholder="Как зовут мастера" style="width: 100%; padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius-sm);">
+                {% if add_master_form.name.errors %}<p style="color: var(--cuty-error); font-size: 0.85rem; margin-top: 4px;">{{ add_master_form.name.errors.0 }}</p>{% endif %}
+            </div>
+            <div>
+                <label style="display: block; margin-bottom: 6px; font-size: 0.9rem; color: var(--text-muted);">Ссылка на профиль</label>
+                <input type="text" name="slug" value="{{ add_master_form.slug.value|default:'' }}" placeholder="anna-manikur" style="width: 100%; padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius-sm);">
+                {% if add_master_form.slug.errors %}<p style="color: var(--cuty-error); font-size: 0.85rem; margin-top: 4px;">{{ add_master_form.slug.errors.0 }}</p>{% endif %}
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                <div>
+                    <label style="display: block; margin-bottom: 6px; font-size: 0.9rem; color: var(--text-muted);">Специализация</label>
+                    <input type="text" name="specialty" value="{{ add_master_form.specialty.value|default:'' }}" placeholder="Маникюр, педикюр..." style="width: 100%; padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius-sm);">
+                </div>
+                <div>
+                    <label style="display: block; margin-bottom: 6px; font-size: 0.9rem; color: var(--text-muted);">Телефон</label>
+                    <input type="tel" name="phone" value="{{ add_master_form.phone.value|default:'' }}" placeholder="+7 (999) 123-45-67" style="width: 100%; padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius-sm);">
+                </div>
+            </div>
+            <button type="submit" class="cuty-btn" style="align-self: flex-start;">Добавить мастера</button>
+        </form>
+        {% endif %}
+    </section>
+
+    <section class="edit-section" style="margin-bottom: 32px;">
+        <h2 style="font-size: 1.1rem; margin: 0 0 16px; color: var(--text);">Услуги</h2>
+        {% if masters_list %}
+        <div style="margin-bottom: 16px; font-size: 0.9rem; color: var(--text-muted);">
+            <span>Редактировать услуги мастера:</span>
+            <ul style="list-style:none; padding:0; margin:8px 0 0; display:flex; flex-wrap:wrap; gap:8px;">
+                {% for m in masters_list %}
+                <li>
+                    <a href="{% url 'cabinet_edit_master_services' m.id %}" style="padding:6px 10px; border-radius: var(--radius-xs); border:1px solid var(--accent); color: var(--accent); text-decoration:none; font-size:0.85rem; background: rgba(76,175,80,0.04);">
+                        {{ m.name }}
+                    </a>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+        {% if services_list %}
+        <ul style="list-style: none; padding: 0; margin: 0 0 20px;">
+            {% for s in services_list %}
+            <li style="padding: 12px 16px; background: var(--cuty-bg); border-radius: var(--radius-sm); margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; gap: 12px;">
+                {% if s.image %}
+                <img src="{{ s.image.url }}" alt="" style="width: 48px; height: 48px; object-fit: cover; border-radius: var(--radius-xs); flex-shrink: 0;">
+                {% endif %}
+                <span style="flex: 1;">{{ s.name }}</span>
+                <span style="color: var(--accent); font-weight: 500;">{{ s.price }} ₽</span>
+                <form method="post" action="{% url 'cabinet_remove_service' s.id %}" style="display: inline;" onsubmit="return confirm('Удалить услугу «{{ s.name|escapejs }}»?');">
+                    {% csrf_token %}
+                    <button type="submit" style="padding: 6px 12px; font-size: 0.85rem; background: transparent; color: var(--cuty-error); border: 1px solid var(--cuty-error); border-radius: var(--radius-xs); cursor: pointer;">Удалить</button>
+                </form>
+            </li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+        <form method="post" enctype="multipart/form-data" style="display: flex; flex-direction: column; gap: 14px;">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" value="add_service">
+            <div style="display: grid; grid-template-columns: 1fr auto auto auto; gap: 12px; align-items: end;">
+                <div>
+                    <label style="display: block; margin-bottom: 6px; font-size: 0.9rem; color: var(--text-muted);">Название</label>
+                    <input type="text" name="name" value="{{ add_service_form.name.value|default:'' }}" required placeholder="Название услуги" style="width: 100%; padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius-sm);">
+                </div>
+                <div>
+                    <label style="display: block; margin-bottom: 6px; font-size: 0.9rem; color: var(--text-muted);">Цена (₽)</label>
+                    <input type="number" name="price" value="{{ add_service_form.price.value|default:0 }}" min="0" placeholder="0" style="width: 100%; padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius-sm);">
+                </div>
+                <div>
+                    <label style="display: block; margin-bottom: 6px; font-size: 0.9rem; color: var(--text-muted);">Мин</label>
+                    <input type="number" name="duration_minutes" value="{{ add_service_form.duration_minutes.value|default:60 }}" min="5" placeholder="60" style="width: 100%; padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius-sm);">
+                </div>
+                <div>
+                    <label style="display: block; margin-bottom: 6px; font-size: 0.9rem; color: var(--text-muted);">Изображение</label>
+                    <input type="file" name="image" accept="image/*" style="padding: 8px 0; font-size: 0.9rem;">
+                </div>
+            </div>
+            <button type="submit" class="cuty-btn" style="align-self: flex-start;">Добавить услугу</button>
+        </form>
+    </section>
+
+    <section class="edit-section" style="margin-bottom: 32px;">
+        <h2 style="font-size: 1.1rem; margin: 0 0 16px; color: var(--text);">Мои работы (портфолио)</h2>
+        <p style="font-size: 0.9rem; color: var(--text-muted); margin: 0 0 16px;">Фото работ отображаются на странице салона в блоке «Работы мастера».</p>
+        {% if master_works %}
+        <div class="master-works-edit-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 16px; margin-bottom: 20px;">
+            {% for work in master_works %}
+            <div style="border-radius: var(--radius-sm); overflow: hidden; border: 1px solid var(--border); background: var(--cuty-bg);">
+                <img src="{{ work.image.url }}" alt="{{ work.title|default:'' }}" style="width: 100%; aspect-ratio: 1; object-fit: cover; display: block;">
+                {% if work.title %}<p style="margin: 0; padding: 8px 10px; font-size: 0.85rem; color: var(--text);">{{ work.title|truncatewords:5 }}</p>{% endif %}
+                <form method="post" style="margin: 0; padding: 8px 10px;">
+                    {% csrf_token %}
+                    <input type="hidden" name="form_type" value="delete_work">
+                    <input type="hidden" name="work_id" value="{{ work.id }}">
+                    <button type="submit" style="width: 100%; padding: 6px 12px; font-size: 0.85rem; background: transparent; border: 1px solid var(--border); border-radius: var(--radius-xs); color: var(--text-muted); cursor: pointer;">Удалить</button>
+                </form>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        <form method="post" enctype="multipart/form-data" style="display: flex; flex-direction: column; gap: 14px;">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" value="add_work">
+            {% if add_work_form.non_field_errors %}<ul style="list-style:none;padding:0;color:var(--cuty-error);font-size:0.9rem;">{% for e in add_work_form.non_field_errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+            <div>
+                <label style="display: block; margin-bottom: 6px; font-size: 0.9rem; color: var(--text-muted);">Фото работы *</label>
+                <input type="file" name="image" accept="image/*" required style="width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-sm);">
+                {% if add_work_form.image.errors %}<p style="color: var(--cuty-error); font-size: 0.85rem; margin-top: 4px;">{{ add_work_form.image.errors.0 }}</p>{% endif %}
+            </div>
+            <div>
+                <label style="display: block; margin-bottom: 6px; font-size: 0.9rem; color: var(--text-muted);">Подпись (необязательно)</label>
+                <input type="text" name="title" value="{{ add_work_form.title.value|default:'' }}" placeholder="Например: Стрижка, окрашивание..." style="width: 100%; padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius-sm);">
+                {% if add_work_form.title.errors %}<p style="color: var(--cuty-error); font-size: 0.85rem; margin-top: 4px;">{{ add_work_form.title.errors.0 }}</p>{% endif %}
+            </div>
+            <button type="submit" class="cuty-btn" style="align-self: flex-start;">Добавить работу</button>
+        </form>
+    </section>
+
+    <p style="margin-top: 24px;"><a href="{% url 'cabinet' %}" style="color: var(--accent);">← В кабинет</a></p>
+</div>
+<style>
+.edit-section { background: var(--bg-card); padding: 24px; border-radius: var(--radius); border: 1px solid var(--border); }
+@media (max-width: 600px) {
+    .edit-section form div[style*="grid-template-columns"] { grid-template-columns: 1fr !important; }
+}
+</style>
+{% endblock %}

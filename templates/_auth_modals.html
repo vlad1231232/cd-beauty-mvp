@@ -1,0 +1,239 @@
+{% if not user.is_authenticated %}
+<div id="modal-overlay" class="auth-modal-overlay" aria-hidden="true">
+    <div class="auth-modal-backdrop" data-close-modal></div>
+    <div class="auth-modal-container">
+        <div id="modal-register" class="auth-modal" role="dialog" aria-labelledby="modal-register-title" aria-modal="true">
+            <div class="auth-modal-header">
+                <h2 id="modal-register-title">Регистрация</h2>
+                <button type="button" class="auth-modal-close" data-close-modal aria-label="Закрыть">×</button>
+            </div>
+            <form method="post" action="{% url 'user_register' %}" class="auth-modal-form" data-auth-form="register">
+                {% csrf_token %}
+                <p class="auth-modal-error" data-form-error></p>
+                <label for="modal-name">Имя</label>
+                <input type="text" name="name" id="modal-name" placeholder="Как к вам обращаться?">
+                <label for="modal-email">Email *</label>
+                <input type="email" name="email" id="modal-email" required placeholder="email@example.com">
+                <label for="modal-phone">Телефон</label>
+                <input type="tel" name="phone" id="modal-phone" placeholder="+7 (999) 123-45-67">
+                <label for="modal-password">Пароль *</label>
+                <input type="password" name="password" id="modal-password" required minlength="6" placeholder="Минимум 6 символов">
+                <button type="submit" class="auth-modal-btn">Зарегистрироваться</button>
+            </form>
+            <p class="auth-modal-links">Уже есть аккаунт? <a href="#" data-open-modal="login">Войти</a></p>
+        </div>
+        <div id="modal-register-master" class="auth-modal" role="dialog" aria-labelledby="modal-master-title" aria-modal="true">
+            <div class="auth-modal-header">
+                <h2 id="modal-master-title">Я мастер</h2>
+                <button type="button" class="auth-modal-close" data-close-modal aria-label="Закрыть">×</button>
+            </div>
+            <form method="post" action="{% url 'register_master' %}" class="auth-modal-form" data-auth-form="master">
+                {% csrf_token %}
+                <p class="auth-modal-error" data-form-error></p>
+                <label for="modal-master-name">Имя *</label>
+                <input type="text" name="name" id="modal-master-name" required placeholder="Как к вам обращаться">
+                <label for="modal-master-email">Email *</label>
+                <input type="email" name="email" id="modal-master-email" required placeholder="email@example.com">
+                <label for="modal-master-phone">Телефон</label>
+                <input type="tel" name="phone" id="modal-master-phone" placeholder="+7 (999) 123-45-67">
+                <label for="modal-master-slug">Ссылка на профиль</label>
+                <input type="text" name="slug" id="modal-master-slug" placeholder="anna-manikur">
+                <label for="modal-master-specialty">Специализация</label>
+                <input type="text" name="specialty" id="modal-master-specialty" placeholder="Маникюр, наращивание...">
+                <label for="modal-master-password">Пароль *</label>
+                <input type="password" name="password" id="modal-master-password" required minlength="8" placeholder="Минимум 8 символов">
+                <label for="modal-master-password-confirm">Повторите пароль *</label>
+                <input type="password" name="password_confirm" id="modal-master-password-confirm" required placeholder="Повторите пароль">
+                <button type="submit" class="auth-modal-btn">Зарегистрироваться</button>
+            </form>
+            <p class="auth-modal-links">Уже есть аккаунт? <a href="#" data-open-modal="login">Войти</a></p>
+        </div>
+        <div id="modal-login" class="auth-modal" role="dialog" aria-labelledby="modal-login-title" aria-modal="true">
+            <div class="auth-modal-header">
+                <h2 id="modal-login-title">Вход</h2>
+                <button type="button" class="auth-modal-close" data-close-modal aria-label="Закрыть">×</button>
+            </div>
+            <form method="post" action="{% url 'master_login' %}?next={{ request.get_full_path|urlencode }}" class="auth-modal-form" data-auth-form="login">
+                {% csrf_token %}
+                <p class="auth-modal-error" data-form-error></p>
+                <label for="modal-login-email">Email</label>
+                <input type="text" name="username" id="modal-login-email" required placeholder="email@example.com">
+                <label for="modal-login-password">Пароль</label>
+                <input type="password" name="password" id="modal-login-password" required>
+                <button type="submit" class="auth-modal-btn">Войти</button>
+            </form>
+            <p class="auth-modal-links" style="margin-top: 12px;"><a href="{% url 'password_reset' %}">Забыли пароль?</a></p>
+            {% if telegram_login_available %}
+            <div class="auth-modal-telegram-wrap">
+                <p class="auth-modal-telegram">или войти через Telegram:</p>
+                <script async src="https://telegram.org/js/telegram-widget.js?22" data-telegram-login="{{ telegram_bot_username }}" data-size="medium" data-auth-url="{{ telegram_auth_url }}" data-request-access="write"></script>
+            </div>
+            {% endif %}
+            <p class="auth-modal-links">Нет аккаунта? <a href="#" data-open-modal="register">Регистрация</a> • <a href="#" data-open-modal="register-master">Я мастер</a></p>
+        </div>
+    </div>
+</div>
+<style>
+.auth-modal-overlay {
+    position: fixed; inset: 0; z-index: 1000;
+    display: flex; align-items: center; justify-content: center;
+    padding: 24px; opacity: 0; visibility: hidden;
+    transition: opacity 0.25s, visibility 0.25s;
+}
+.auth-modal-overlay.is-open { opacity: 1; visibility: visible; }
+.auth-modal-backdrop {
+    position: absolute; inset: 0;
+    background: rgba(74,72,69,0.5);
+    cursor: pointer;
+}
+.auth-modal-container {
+    position: relative; z-index: 1;
+    max-height: 90vh; overflow-y: auto;
+}
+.auth-modal {
+    display: none;
+    width: 100%; max-width: 420px;
+    background: rgba(248, 245, 240, 0.35);
+    border-radius: 20px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.15);
+    border: 1px solid rgba(255,255,255,0.18);
+    backdrop-filter: blur(12px) saturate(180%);
+    padding: 28px 32px;
+}
+.auth-modal.is-active { display: block; }
+.auth-modal-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 24px;
+}
+.auth-modal-header h2 {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1.5rem; font-weight: 600;
+    margin: 0; color: var(--cuty-text);
+}
+.auth-modal-close {
+    width: 36px; height: 36px;
+    border: none; background: transparent;
+    font-size: 1.5rem; color: var(--cuty-muted);
+    cursor: pointer; line-height: 1;
+    border-radius: var(--cuty-radius-xs);
+    transition: color 0.2s, background 0.2s;
+}
+.auth-modal-close:hover { color: var(--cuty-text); background: var(--cuty-bg); }
+.auth-modal-form label {
+    display: block; margin: 14px 0 6px;
+    font-size: 0.9rem; color: var(--cuty-muted); font-weight: 500;
+}
+.auth-modal-form label:first-of-type { margin-top: 0; }
+.auth-modal-form input {
+    width: 100%; padding: 12px 16px;
+    border: 1px solid var(--cuty-border);
+    border-radius: var(--cuty-radius-sm);
+    font-size: 1rem; background: var(--cuty-bg);
+    color: var(--cuty-text);
+}
+.auth-modal-form input:focus {
+    outline: none; border-color: var(--cuty-accent);
+    box-shadow: 0 0 0 3px var(--cuty-accent-soft);
+}
+.auth-modal-error {
+    display: none; margin: 0 0 12px;
+    color: var(--cuty-error); font-size: 0.9rem;
+}
+.auth-modal-error:not(:empty) { display: block; }
+.auth-modal-btn {
+    width: 100%; padding: 14px;
+    background: var(--cuty-accent);
+    color: white; border: none;
+    border-radius: var(--cuty-radius-sm);
+    font-size: 1rem; font-weight: 500;
+    cursor: pointer; margin-top: 20px;
+    transition: background 0.2s;
+}
+.auth-modal-btn:hover { background: var(--cuty-accent-hover); }
+.auth-modal-links {
+    text-align: center; margin-top: 20px;
+    font-size: 0.9rem; color: var(--cuty-muted);
+}
+.auth-modal-links a { color: var(--cuty-accent); text-decoration: none; }
+.auth-modal-links a:hover { text-decoration: underline; }
+.auth-modal-telegram-wrap {
+    text-align: center;
+    margin: 16px 0 12px;
+    overflow: hidden;
+    max-height: 60px;
+}
+.auth-modal-telegram {
+    margin: 0 0 10px;
+    font-size: 0.9rem;
+    color: var(--cuty-muted);
+}
+.auth-modal-telegram-wrap script { display: block; margin: 0 auto; }
+.auth-modal-telegram-wrap iframe {
+    display: block;
+    margin: 0 auto;
+    max-height: 44px;
+}
+</style>
+<script>
+(function() {
+    var overlay = document.getElementById('modal-overlay');
+    if (!overlay) return;
+    var modals = { register: 'modal-register', 'register-master': 'modal-register-master', login: 'modal-login' };
+    function openModal(id) {
+        overlay.classList.add('is-open');
+        overlay.setAttribute('aria-hidden', 'false');
+        document.querySelectorAll('.auth-modal').forEach(function(m) { m.classList.remove('is-active'); });
+        var el = document.getElementById(modals[id] || id);
+        if (el) el.classList.add('is-active');
+    }
+    function closeModal() {
+        overlay.classList.remove('is-open');
+        overlay.setAttribute('aria-hidden', 'true');
+        document.querySelectorAll('.auth-modal').forEach(function(m) { m.classList.remove('is-active'); });
+    }
+    document.querySelectorAll('[data-open-modal]').forEach(function(a) {
+        a.addEventListener('click', function(e) {
+            e.preventDefault();
+            openModal(this.getAttribute('data-open-modal'));
+        });
+    });
+    document.querySelectorAll('[data-close-modal]').forEach(function(el) {
+        el.addEventListener('click', closeModal);
+    });
+    overlay.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') closeModal();
+    });
+    document.querySelectorAll('.auth-modal-form').forEach(function(form) {
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+            var btn = form.querySelector('button[type=submit]');
+            var errEl = form.querySelector('[data-form-error]');
+            if (errEl) errEl.textContent = '';
+            btn.disabled = true;
+            var fd = new FormData(form);
+            fetch(form.action, {
+                method: 'POST',
+                body: fd,
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                credentials: 'same-origin'
+            }).then(function(r) {
+                if (r.status === 403) {
+                    return { ok: false, error: 'Ошибка безопасности. Обновите страницу (F5) и попробуйте снова.' };
+                }
+                return r.json().catch(function() { return { ok: false, error: r.status >= 500 ? 'Ошибка сервера. Попробуйте позже.' : 'Ошибка. Попробуйте снова.' }; });
+            }).then(function(data) {
+                if (data.ok) window.location = data.redirect || '/';
+                else {
+                    if (errEl) errEl.textContent = data.error || 'Ошибка. Попробуйте снова.';
+                    btn.disabled = false;
+                }
+            }).catch(function() {
+                if (errEl) errEl.textContent = 'Ошибка соединения. Проверьте интернет и попробуйте снова.';
+                btn.disabled = false;
+            });
+        });
+    });
+    window.openAuthModal = openModal;
+})();
+</script>
+{% endif %}

@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page" style="max-width: 480px; margin: 0 auto; padding: 32px;">
+    <h1 style="font-family: 'Cormorant Garamond', serif; font-size: 1.5rem; font-weight: 600; color: var(--text); margin: 0 0 24px;">Редактировать услугу</h1>
+    <form method="post" enctype="multipart/form-data" style="display: flex; flex-direction: column; gap: 16px;">
+        {% csrf_token %}
+        {% if service.image %}
+        <div>
+            <label style="display: block; margin-bottom: 8px; font-size: 0.9rem; color: var(--text-muted);">Текущее изображение</label>
+            <img src="{{ service.image.url }}" alt="" style="max-width: 120px; height: auto; border-radius: var(--radius-sm); border: 1px solid var(--border);">
+        </div>
+        {% endif %}
+        <div>
+            <label style="display: block; margin-bottom: 8px; font-size: 0.9rem; color: var(--text-muted);">Название</label>
+            <input type="text" name="name" value="{{ form.name.value|default:service.name }}" required style="width: 100%; padding: 14px 18px; border: 1px solid var(--border); border-radius: var(--radius-sm);">
+        </div>
+        <div>
+            <label style="display: block; margin-bottom: 8px; font-size: 0.9rem; color: var(--text-muted);">Цена (₽)</label>
+            <input type="number" name="price" value="{{ form.price.value|default:service.price }}" min="0" style="width: 100%; padding: 14px 18px; border: 1px solid var(--border); border-radius: var(--radius-sm);">
+        </div>
+        <div>
+            <label style="display: block; margin-bottom: 8px; font-size: 0.9rem; color: var(--text-muted);">Длительность (мин)</label>
+            <input type="number" name="duration_minutes" value="{{ form.duration_minutes.value|default:service.duration_minutes }}" min="5" style="width: 100%; padding: 14px 18px; border: 1px solid var(--border); border-radius: var(--radius-sm);">
+        </div>
+        <div>
+            <label style="display: block; margin-bottom: 8px; font-size: 0.9rem; color: var(--text-muted);">Изображение</label>
+            <input type="file" name="image" accept="image/*" style="padding: 8px 0; font-size: 0.9rem;">
+            <span style="font-size: 0.85rem; color: var(--text-muted);">Оставьте пустым, чтобы не менять</span>
+        </div>
+        <button type="submit" class="cuty-btn">Сохранить</button>
+    </form>
+    <p style="margin-top: 24px;"><a href="{% url 'cabinet' %}" style="color: var(--accent);">← В кабинет</a></p>
+</div>
+{% endblock %}

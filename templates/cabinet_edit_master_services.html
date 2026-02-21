@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page" style="max-width: 720px; margin: 0 auto; padding: 32px;">
+    <h1 style="font-family: 'Cormorant Garamond', serif; font-size: 1.75rem; font-weight: 600; color: var(--text); margin: 0 0 8px;">
+        Услуги мастера
+    </h1>
+    <p style="color: var(--text-muted); font-size: 0.95rem; margin: 0 0 24px;">
+        {{ master.name }}{% if master.specialty %} — {{ master.specialty }}{% endif %}
+    </p>
+
+    {% for message in messages %}
+    <div style="margin-bottom: 16px; padding: 12px 16px; background: {% if message.tags == 'error' %}var(--cuty-error){% else %}var(--cuty-success){% endif %}; color: white; border-radius: var(--radius-sm);">
+        {{ message }}
+    </div>
+    {% endfor %}
+
+    <section class="edit-section" style="background: var(--bg-card); padding: 24px; border-radius: var(--radius); border: 1px solid var(--border);">
+        <h2 style="font-size: 1.1rem; margin: 0 0 16px; color: var(--text);">Выберите услуги, которые выполняет мастер</h2>
+        {% if services %}
+        <form method="post" style="display: flex; flex-direction: column; gap: 12px;">
+            {% csrf_token %}
+            <div style="display: flex; flex-direction: column; gap: 8px; max-height: 360px; overflow-y: auto;">
+                {% for s in services %}
+                <label style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--cuty-bg);">
+                    {% if s.image %}<img src="{{ s.image.url }}" alt="" style="width: 40px; height: 40px; object-fit: cover; border-radius: 8px; flex-shrink: 0;">{% endif %}
+                    <span style="display:flex; flex-direction:column; gap:2px;">
+                        <span style="font-size:0.95rem; color: var(--text);">{{ s.name }}</span>
+                        <span style="font-size:0.8rem; color: var(--text-muted);">{{ s.price }} ₽ · {{ s.duration_minutes }} мин</span>
+                    </span>
+                    <input type="checkbox" name="services" value="{{ s.id }}" {% if s.id in current_ids %}checked{% endif %} style="width: 18px; height: 18px;">
+                </label>
+                {% endfor %}
+            </div>
+            <button type="submit" class="cuty-btn" style="align-self:flex-start;">Сохранить услуги мастера</button>
+        </form>
+        {% else %}
+        <p style="color: var(--text-muted); margin: 0;">В салоне пока нет услуг. Добавьте их на странице «Редактировать салон».</p>
+        {% endif %}
+    </section>
+
+    <p style="margin-top: 24px;">
+        <a href="{% url 'cabinet_edit_salon' %}" style="color: var(--accent);">← Назад к настройке салона</a>
+    </p>
+</div>
+{% endblock %}
+

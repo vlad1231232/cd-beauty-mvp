@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page" style="max-width: 480px; margin: 0 auto; padding: 32px;">
+    <h1 style="font-family: 'Cormorant Garamond', serif; font-size: 1.5rem; font-weight: 600; color: var(--text); margin: 0 0 24px;">Редактировать запись</h1>
+    <form method="post" style="display: flex; flex-direction: column; gap: 16px;">
+        {% csrf_token %}
+        {% if journal_next %}<input type="hidden" name="next" value="{{ journal_next }}">{% endif %}
+        {% if form.non_field_errors %}<ul style="list-style:none;padding:0;color:var(--cuty-error);">{% for e in form.non_field_errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+        <div>
+            <label style="display: block; margin-bottom: 8px; font-size: 0.9rem; color: var(--text-muted);">Имя клиента</label>
+            <input type="text" name="client_name" value="{{ form.client_name.value|default:appointment.client_name }}" required style="width: 100%; padding: 14px 18px; border: 1px solid var(--border); border-radius: var(--radius-sm);">
+        </div>
+        <div>
+            <label style="display: block; margin-bottom: 8px; font-size: 0.9rem; color: var(--text-muted);">Телефон</label>
+            <input type="tel" name="client_phone" value="{{ form.client_phone.value|default:appointment.client_phone }}" required style="width: 100%; padding: 14px 18px; border: 1px solid var(--border); border-radius: var(--radius-sm);">
+        </div>
+        <div>
+            <label style="display: block; margin-bottom: 8px; font-size: 0.9rem; color: var(--text-muted);">Дата</label>
+            <input type="date" name="date" value="{{ form.date.value|date:'Y-m-d'|default:appointment.date|date:'Y-m-d' }}" required style="width: 100%; padding: 14px 18px; border: 1px solid var(--border); border-radius: var(--radius-sm);">
+        </div>
+        <div>
+            <label style="display: block; margin-bottom: 8px; font-size: 0.9rem; color: var(--text-muted);">Время</label>
+            <input type="time" name="time" value="{{ form.time.value|time:'H:i'|default:appointment.time|time:'H:i' }}" step="1800" required style="width: 100%; padding: 14px 18px; border: 1px solid var(--border); border-radius: var(--radius-sm);">
+        </div>
+        <div>
+            <label style="display: block; margin-bottom: 8px; font-size: 0.9rem; color: var(--text-muted);">Комментарий</label>
+            <textarea name="comment" rows="2" style="width: 100%; padding: 14px 18px; border: 1px solid var(--border); border-radius: var(--radius-sm);">{{ form.comment.value|default:appointment.comment }}</textarea>
+        </div>
+        {% if 'services' in form.fields %}
+        <div>
+            <label style="display: block; margin-bottom: 8px; font-size: 0.9rem; color: var(--text-muted);">Услуги</label>
+            {% for value, label in form.fields.services.choices %}
+            <label style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px; cursor: pointer;">
+                <input type="checkbox" name="services" value="{{ value }}" {% if value in form.initial.services %}checked{% endif %}>
+                <span>{{ label }}</span>
+            </label>
+            {% endfor %}
+        </div>
+        {% endif %}
+        <div style="display: flex; gap: 12px;">
+            <button type="submit" class="cuty-btn">Сохранить</button>
+            <a href="{% if journal_next %}{{ journal_next }}{% else %}{% url 'cabinet_journal' %}{% endif %}" style="padding: 12px 24px; border: 2px solid var(--cuty-accent); color: var(--cuty-accent); border-radius: var(--radius-sm); text-decoration: none; font-weight: 500;">Отмена</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

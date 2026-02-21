@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ salon.name }} — Ваш Запись</title>
+    {% include "_cuty_styles.html" %}
+    <style>
+        .page { max-width: 1100px; margin: 0 auto; padding: 32px; }
+        .back-link { color: var(--cuty-muted); text-decoration: none; font-size: 0.95rem; margin-bottom: 24px; display: inline-block; }
+        .back-link:hover { color: var(--cuty-accent); }
+        .salon-top {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 32px;
+            align-items: start;
+            margin-bottom: 40px;
+        }
+        @media (max-width: 768px) { .salon-top { grid-template-columns: 1fr; } }
+        .salon-header { margin-bottom: 20px; }
+        .salon-name {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 2rem;
+            font-weight: 600;
+            color: var(--cuty-text);
+            margin: 0 0 8px;
+        }
+        .salon-rating {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 8px;
+            font-size: 0.95rem;
+            color: var(--cuty-text);
+        }
+        .salon-rating .stars { color: #E8C547; letter-spacing: 2px; }
+        .salon-rating .count { color: var(--cuty-muted); font-weight: normal; }
+        .salon-address {
+            color: var(--cuty-muted);
+            font-size: 0.95rem;
+            margin-bottom: 20px;
+        }
+        .salon-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .salon-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 12px 20px;
+            border-radius: var(--cuty-radius-sm);
+            font-size: 0.9rem;
+            font-weight: 500;
+            text-decoration: none;
+            border: 1px solid var(--cuty-border);
+            background: var(--cuty-card);
+            color: var(--cuty-text);
+            transition: background 0.2s, border-color 0.2s;
+        }
+        .salon-btn:hover { background: var(--cuty-bg); border-color: var(--cuty-accent); }
+        .salon-btn.telegram { background: #0088cc; border-color: #0088cc; color: white; }
+        .salon-btn.telegram:hover { background: #006699; color: white; }
+        .salon-left .section-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--cuty-text);
+            margin: 0 0 16px;
+        }
+        .service-list { list-style: none; padding: 0; margin: 0 0 28px; }
+        .service-list li {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 0;
+            font-size: 0.95rem;
+            color: var(--cuty-text);
+        }
+        .service-list li::before {
+            content: '✓';
+            color: var(--cuty-success);
+            font-weight: bold;
+            font-size: 1rem;
+        }
+        .masters-row {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+        .master-photo-link {
+            display: block;
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            overflow: hidden;
+            flex-shrink: 0;
+            border: 2px solid var(--cuty-border);
+            text-decoration: none;
+        }
+        .master-photo-link:hover { border-color: var(--cuty-accent); }
+        .master-photo-link img { width: 100%; height: 100%; object-fit: cover; }
+        .master-photo-link .no-photo {
+            width: 100%;
+            height: 100%;
+            background: var(--cuty-accent-soft);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            color: var(--cuty-muted);
+        }
+        .salon-gallery {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .gallery-main {
+            width: 100%;
+            aspect-ratio: 4/3;
+            border-radius: var(--cuty-radius);
+            overflow: hidden;
+            background: var(--cuty-bg);
+        }
+        .gallery-main img { width: 100%; height: 100%; object-fit: cover; }
+        .gallery-main .no-photo {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 4rem;
+            color: var(--cuty-muted);
+        }
+        .gallery-thumbs {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+        }
+        .gallery-thumbs .thumb {
+            aspect-ratio: 1;
+            border-radius: var(--cuty-radius-sm);
+            overflow: hidden;
+            background: var(--cuty-bg);
+        }
+        .gallery-thumbs .thumb img { width: 100%; height: 100%; object-fit: cover; }
+        .gallery-thumbs .thumb .no-photo {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            color: var(--cuty-muted);
+        }
+        .salon-section {
+            margin-bottom: 40px;
+        }
+        .salon-section h2 {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--cuty-text);
+            margin: 0 0 16px;
+        }
+        .salon-section .about-text {
+            color: var(--cuty-text);
+            line-height: 1.6;
+            max-width: 720px;
+        }
+        .reviews-list { display: flex; flex-direction: column; gap: 20px; }
+        .review-card {
+            display: flex;
+            align-items: flex-start;
+            gap: 16px;
+            padding: 20px;
+            background: var(--cuty-card);
+            border: 1px solid var(--cuty-border);
+            border-radius: var(--cuty-radius);
+        }
+        .review-card .avatar {
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            overflow: hidden;
+            flex-shrink: 0;
+        }
+        .review-card .avatar img { width: 100%; height: 100%; object-fit: cover; }
+        .review-card .avatar .no-photo {
+            width: 100%; height: 100%;
+            background: var(--cuty-accent-soft);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.25rem; color: var(--cuty-muted);
+        }
+        .review-card .name { font-weight: 600; color: var(--cuty-text); margin-bottom: 4px; }
+        .review-card .role { font-size: 0.9rem; color: var(--cuty-muted); margin-bottom: 8px; }
+        .review-card .stars { color: #E8C547; letter-spacing: 2px; }
+        .review-card .review-text { font-size: 0.95rem; color: var(--cuty-text); line-height: 1.5; margin-top: 8px; }
+        /* Раскрывающийся блок услуг */
+        .salon-services-dropdown .services-dropdown { margin-top: 8px; }
+        .services-dropdown-trigger {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            padding: 16px 20px;
+            font-size: 1rem;
+            font-weight: 500;
+            color: var(--cuty-text);
+            background: var(--cuty-card);
+            border: 1px solid var(--cuty-border);
+            border-radius: var(--cuty-radius);
+            cursor: pointer;
+            transition: background 0.2s, border-color 0.2s;
+            text-align: left;
+        }
+        .services-dropdown-trigger:hover { background: var(--cuty-bg); border-color: var(--cuty-accent); }
+        .services-dropdown-trigger[aria-expanded="true"] { border-color: var(--cuty-accent); }
+        .services-dropdown-icon { font-size: 0.75rem; transition: transform 0.2s; }
+        .services-dropdown-trigger[aria-expanded="true"] .services-dropdown-icon { transform: rotate(180deg); }
+        .services-dropdown-list {
+            border: 1px solid var(--cuty-border);
+            border-top: none;
+            border-radius: 0 0 var(--cuty-radius) var(--cuty-radius);
+            background: var(--cuty-card);
+            overflow: hidden;
+        }
+        .services-dropdown-list .service-list { margin: 0; padding: 16px 20px; }
+        .services-dropdown-list .service-list li { padding: 10px 0; }
+        /* Горизонтально прокручиваемые блоки услуг */
+        .salon-services-scroll {
+            margin-top: 12px;
+        }
+        .salon-services-carousel {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            position: relative;
+        }
+        .salon-services-arrow {
+            flex-shrink: 0;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            border: 1px solid var(--cuty-border);
+            background: var(--cuty-card);
+            color: var(--cuty-text);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            transition: border-color 0.2s, background 0.2s;
+        }
+        .salon-services-arrow:hover {
+            border-color: var(--cuty-accent);
+            background: var(--cuty-accent-soft);
+        }
+        .salon-services-arrow:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+        .salon-services-arrow:disabled:hover {
+            border-color: var(--cuty-border);
+            background: var(--cuty-card);
+        }
+        .salon-services-track-wrap {
+            flex: 1;
+            min-width: 0;
+            overflow: hidden;
+        }
+        .salon-services-track {
+            display: flex;
+            gap: 16px;
+            overflow-x: auto;
+            padding: 8px 0 16px;
+            scroll-snap-type: x mandatory;
+            -webkit-overflow-scrolling: touch;
+            scroll-behavior: smooth;
+        }
+        .salon-services-track::-webkit-scrollbar { height: 8px; }
+        .salon-services-track::-webkit-scrollbar-track { background: var(--cuty-bg); border-radius: 4px; }
+        .salon-services-track::-webkit-scrollbar-thumb { background: var(--cuty-border); border-radius: 4px; }
+        .salon-service-card {
+            flex: 0 0 260px;
+            scroll-snap-align: start;
+            background: var(--cuty-card);
+            border: 1px solid var(--cuty-border);
+            border-radius: var(--cuty-radius);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        .salon-service-card:hover { border-color: var(--cuty-accent); }
+        .salon-service-card-img {
+            width: 100%;
+            position: relative;
+            overflow: hidden;
+            background: var(--cuty-bg);
+            /* Квадрат 1:1 — все фото одного размера */
+            padding-bottom: 100%;
+            display: block;
+        }
+        .salon-service-card-img img {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+        .salon-service-card-img-placeholder {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            color: var(--cuty-muted);
+        }
+        .salon-service-card-body { padding: 12px 14px; }
+        .salon-service-card-name { font-weight: 600; font-size: 1rem; color: var(--cuty-text); margin: 0 0 4px; }
+        .salon-service-card-price { font-size: 0.95rem; color: var(--cuty-accent); font-weight: 500; }
+        .salon-service-card-duration { font-size: 0.85rem; color: var(--cuty-muted); margin-top: 2px; }
+        @media (max-width: 768px) {
+            .salon-services-carousel {
+                gap: 6px;
+                max-width: 100%;
+            }
+            .salon-services-arrow {
+                width: 36px;
+                height: 36px;
+                font-size: 1rem;
+            }
+            .salon-services-track .salon-service-card {
+                flex: 0 0 100%;
+                min-width: 0;
+            }
+            .salon-services-track { gap: 12px; }
+        }
+        .master-works-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+            gap: 16px;
+            padding: 16px 20px;
+        }
+        .master-work-item {
+            border-radius: var(--cuty-radius-sm);
+            overflow: hidden;
+            background: var(--cuty-bg);
+            border: 1px solid var(--cuty-border);
+        }
+        .master-work-item img {
+            width: 100%;
+            aspect-ratio: 1;
+            object-fit: cover;
+            display: block;
+        }
+        .master-work-title, .master-work-master {
+            margin: 0;
+            padding: 8px 12px;
+            font-size: 0.9rem;
+            color: var(--cuty-text);
+        }
+        .master-work-master { font-size: 0.8rem; color: var(--cuty-muted); padding-top: 0; }
+        /* Кнопка и панель записи */
+        .salon-book-btn {
+            display: inline-block;
+            padding: 12px 24px;
+            background: var(--cuty-accent);
+            color: white;
+            border: none;
+            border-radius: var(--cuty-radius-sm);
+            font-size: 1rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .salon-book-btn:hover { background: var(--cuty-accent-hover, #c9a86c); }
+        .salon-book-panel {
+            background: var(--cuty-card);
+            border: 1px solid var(--cuty-border);
+            border-radius: var(--cuty-radius);
+            padding: 24px;
+        }
+        .salon-book-form { max-width: 420px; }
+        .salon-book-row { margin-bottom: 16px; }
+        .salon-book-label { display: block; font-size: 0.9rem; font-weight: 500; color: var(--cuty-text); margin-bottom: 6px; }
+        .salon-book-input, .salon-book-select {
+            width: 100%;
+            padding: 10px 14px;
+            border: 1px solid var(--cuty-border);
+            border-radius: var(--cuty-radius-sm);
+            font-size: 1rem;
+            background: var(--cuty-bg);
+            color: var(--cuty-text);
+        }
+        .salon-book-select { cursor: pointer; }
+        .salon-calendar-wrap { background: var(--cuty-bg); padding: 12px; border-radius: var(--cuty-radius-sm); border: 1px solid var(--cuty-border); }
+        .salon-calendar-nav {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 12px;
+        }
+        .salon-calendar-title { font-weight: 600; font-size: 1rem; color: var(--cuty-text); }
+        .salon-calendar-prev, .salon-calendar-next {
+            padding: 6px 12px;
+            border: 1px solid var(--cuty-border);
+            border-radius: var(--cuty-radius-sm);
+            background: var(--cuty-card);
+            cursor: pointer;
+            font-size: 1rem;
+            color: var(--cuty-text);
+        }
+        .salon-calendar-prev:hover, .salon-calendar-next:hover { border-color: var(--cuty-accent); }
+        .salon-calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 4px;
+            font-size: 0.85rem;
+        }
+        .salon-calendar-cell {
+            aspect-ratio: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 6px;
+            cursor: pointer;
+            color: var(--cuty-text);
+        }
+        .salon-calendar-cell.weekday { color: var(--cuty-muted); font-weight: 500; }
+        .salon-calendar-cell.day { background: transparent; }
+        .salon-calendar-cell.day:hover { background: var(--cuty-accent-soft); }
+        .salon-calendar-cell.day.selected { background: var(--cuty-accent); color: white; }
+        .salon-calendar-cell.day.past { color: var(--cuty-muted); cursor: not-allowed; opacity: 0.6; }
+        .salon-calendar-cell.day.past:hover { background: transparent; }
+        .salon-book-services { display: flex; flex-direction: column; gap: 8px; }
+        .salon-book-service-item { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+        .salon-book-service-item input { width: auto; }
+        .salon-book-actions { display: flex; gap: 12px; margin-top: 20px; flex-wrap: wrap; }
+        .salon-book-submit {
+            padding: 12px 24px;
+            background: var(--cuty-accent);
+            color: white;
+            border: none;
+            border-radius: var(--cuty-radius-sm);
+            font-weight: 500;
+            cursor: pointer;
+        }
+        .salon-book-submit:hover { opacity: 0.95; }
+        .salon-book-close {
+            padding: 12px 24px;
+            background: var(--cuty-card);
+            color: var(--cuty-text);
+            border: 1px solid var(--cuty-border);
+            border-radius: var(--cuty-radius-sm);
+            cursor: pointer;
+        }
+        .salon-book-close:hover { border-color: var(--cuty-accent); }
+        /* Модалка записи — стили оверлея (на странице салона всегда; auth-modals подключаются только для неавторизованных) */
+        #book-modal-overlay {
+            position: fixed; inset: 0; z-index: 1000;
+            display: flex; align-items: center; justify-content: center;
+            padding: 24px; opacity: 0; visibility: hidden;
+            transition: opacity 0.25s, visibility 0.25s;
+        }
+        #book-modal-overlay.is-open {
+            opacity: 1; visibility: visible;
+        }
+        #book-modal-overlay .auth-modal-backdrop {
+            position: absolute; inset: 0;
+            background: rgba(74,72,69,0.5);
+            cursor: pointer;
+        }
+        #book-modal-overlay .auth-modal-container {
+            position: relative; z-index: 1;
+            max-height: 90vh; overflow-y: auto;
+        }
+        #book-modal-overlay .auth-modal {
+            display: block;
+            width: 100%; max-width: 440px;
+            background: var(--cuty-card);
+            border-radius: var(--cuty-radius);
+            box-shadow: 0 16px 48px rgba(74,72,69,0.2);
+            border: 1px solid var(--cuty-border);
+            padding: 28px 32px;
+        }
+        .book-modal { max-height: 90vh; overflow-y: auto; }
+        .book-modal .salon-book-form { margin-top: 0; }
+        .book-modal .salon-book-row { margin-bottom: 14px; }
+        .book-modal .salon-book-label { margin-top: 0; }
+        /* Слоты времени: свободно / занято */
+        .salon-time-slots-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .salon-time-slot {
+            display: inline-block;
+            padding: 8px 14px;
+            border-radius: var(--cuty-radius-sm);
+            font-size: 0.9rem;
+            font-weight: 500;
+            border: 1px solid var(--cuty-border);
+            background: var(--cuty-card);
+            color: var(--cuty-text);
+            cursor: pointer;
+            transition: background 0.2s, border-color 0.2s;
+        }
+        .salon-time-slot:hover { border-color: var(--cuty-accent); background: var(--cuty-accent-soft); }
+        .salon-time-slot.selected { background: var(--cuty-accent); color: white; border-color: var(--cuty-accent); }
+        .salon-time-slot.occupied {
+            background: var(--cuty-bg);
+            color: var(--cuty-muted);
+            cursor: not-allowed;
+            border-style: dashed;
+        }
+        .salon-time-slot.occupied:hover { background: var(--cuty-bg); border-color: var(--cuty-border); }
+        .salon-time-legend-free { display: inline-block; width: 12px; height: 12px; background: var(--cuty-accent-soft); border: 1px solid var(--cuty-accent); border-radius: 3px; vertical-align: middle; }
+        .salon-time-legend-busy { display: inline-block; width: 12px; height: 12px; background: var(--cuty-bg); border: 1px dashed var(--cuty-border); border-radius: 3px; vertical-align: middle; }
+    </style>
+</head>
+<body>
+    {% include "_blob_background.html" %}
+    {% include "_header.html" %}
+    <div class="page">
+        <a href="{% url 'home' %}" class="back-link">← Все салоны</a>
+
+        <div class="salon-top">
+            <div class="salon-left">
+                <div class="salon-header">
+                    <h1 class="salon-name">{{ salon.name }}</h1>
+                    <div class="salon-rating">
+                        <span class="stars">★★★★★</span>
+                        <span>{% if review_avg %}{{ review_avg }}{% else %}—{% endif %}</span>
+                        <span class="count">({{ review_total_count }} отзывов)</span>
+                    </div>
+                    {% if salon.address %}
+                    <p class="salon-address">{{ salon.address }}</p>
+                    {% endif %}
+                    <div class="salon-actions">
+                        {% if salon_phone %}
+                        <a href="tel:{{ salon_phone }}" class="salon-btn">📞 Позвонить</a>
+                        {% else %}
+                        <span class="salon-btn">📞 Позвонить</span>
+                        {% endif %}
+                        {% if salon_telegram_url %}
+                        <a href="{{ salon_telegram_url }}" class="salon-btn telegram" target="_blank" rel="noopener">Telegram</a>
+                        {% else %}
+                        <span class="salon-btn telegram">Telegram</span>
+                        {% endif %}
+                        {% if salon.address %}
+                        <a href="https://www.google.com/maps/search/?api=1&query={{ salon.address|urlencode }}" class="salon-btn" target="_blank" rel="noopener">📍 Маршрут</a>
+                        {% else %}
+                        <span class="salon-btn">📍 Маршрут</span>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <h2 class="section-title">О нас</h2>
+                <p class="about-text" style="margin-bottom: 0;">{% if salon.description %}{{ salon.description }}{% else %}Современный салон красоты. Уютная атмосфера и качественный сервис.{% endif %}</p>
+            </div>
+
+            <div class="salon-gallery">
+                <div class="gallery-main">
+                    {% if salon.image %}
+                    <img src="{{ salon.image.url }}" alt="{{ salon.name }}">
+                    {% else %}
+                    <span class="no-photo">💇</span>
+                    {% endif %}
+                </div>
+                <div class="gallery-thumbs">
+                    {% if salon.image %}
+                    <div class="thumb"><img src="{{ salon.image.url }}" alt=""></div>
+                    <div class="thumb"><span class="no-photo">✨</span></div>
+                    <div class="thumb"><span class="no-photo">✨</span></div>
+                    {% else %}
+                    <div class="thumb"><span class="no-photo">✨</span></div>
+                    <div class="thumb"><span class="no-photo">✨</span></div>
+                    <div class="thumb"><span class="no-photo">✨</span></div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <section class="salon-section salon-works-dropdown">
+            <h2>Работы мастера</h2>
+            <div class="services-dropdown" id="worksDropdown">
+                <button type="button" class="services-dropdown-trigger" aria-expanded="false" aria-controls="worksDropdownList" id="worksDropdownBtn">
+                    <span class="services-dropdown-label">{% if master_works %}{{ master_works|length }} работ — нажмите, чтобы открыть{% else %}Пока нет работ в портфолио{% endif %}</span>
+                    <span class="services-dropdown-icon" aria-hidden="true">▼</span>
+                </button>
+                <div class="services-dropdown-list" id="worksDropdownList" hidden>
+                    {% if master_works %}
+                    <div class="master-works-grid">
+                        {% for work in master_works %}
+                        <div class="master-work-item">
+                            <img src="{{ work.image.url }}" alt="{{ work.title|default:work.master.name }}">
+                            {% if work.title %}<p class="master-work-title">{{ work.title }}</p>{% endif %}
+                            <p class="master-work-master">{{ work.master.name }}</p>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <p style="color: var(--cuty-muted); padding: 16px; margin: 0;">Пока нет работ в портфолио. Мастера могут добавить их в личном кабинете.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </section>
+
+        <section class="salon-section salon-services-scroll">
+            <h2>Услуги салона</h2>
+            {% if services %}
+            <div class="salon-services-carousel">
+                <button type="button" class="salon-services-arrow" id="salonServicesArrowPrev" aria-label="Предыдущие услуги">&#10094;</button>
+                <div class="salon-services-track-wrap">
+                    <div class="salon-services-track" id="salonServicesTrack" role="list">
+                {% for service in services %}
+                <article class="salon-service-card" role="listitem">
+                    <div class="salon-service-card-img">
+                        {% if service.image %}<img src="{{ service.image.url }}" alt="{{ service.name }}" loading="lazy">{% else %}<span class="salon-service-card-img-placeholder">✨</span>{% endif %}
+                    </div>
+                    <div class="salon-service-card-body">
+                        <h3 class="salon-service-card-name">{{ service.name }}</h3>
+                        <p class="salon-service-card-price">{{ service.price }} ₽</p>
+                        {% if service.duration_minutes %}<p class="salon-service-card-duration">{{ service.duration_minutes }} мин.</p>{% endif %}
+                        {% if masters %}
+                        <button type="button" class="salon-book-btn salon-card-book-btn" data-service-id="{{ service.id }}" style="margin-top: 10px; width: 100%;">Записаться</button>
+                        {% endif %}
+                    </div>
+                </article>
+                {% endfor %}
+                    </div>
+                </div>
+                <button type="button" class="salon-services-arrow" id="salonServicesArrowNext" aria-label="Следующие услуги">&#10095;</button>
+            </div>
+            {% else %}
+            <p style="color: var(--cuty-muted); margin: 12px 0 0;">Пока нет услуг.</p>
+            {% endif %}
+        </section>
+
+        <section class="salon-section">
+            <h2>Наши мастера</h2>
+            {% if masters %}
+            <div class="masters-row">
+                {% for master in masters %}
+                <a href="{% if master.slug %}{% url 'master_profile' master.slug %}{% else %}{% url 'book' master.id %}{% endif %}" class="master-photo-link" title="{{ master.name }}">
+                    {% if master.photo %}
+                    <img src="{{ master.photo.url }}" alt="{{ master.name }}">
+                    {% else %}
+                    <span class="no-photo">👤</span>
+                    {% endif %}
+                </a>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p style="color: var(--cuty-muted); margin-bottom: 0;">Пока нет мастеров.</p>
+            {% endif %}
+        </section>
+
+        <section class="salon-section">
+            <h2>Отзывы клиентов</h2>
+            <div class="reviews-list">
+                {% for review in reviews %}
+                <div class="review-card">
+                    <div class="avatar">
+                        <span class="no-photo">👤</span>
+                    </div>
+                    <div>
+                        <p class="name">{{ review.appointment.client_name }}</p>
+                        <p class="role">{{ review.appointment.master.specialty|default:"Мастер" }}</p>
+                        <p class="stars">{% for i in "12345" %}{% if forloop.counter <= review.rating %}★{% else %}☆{% endif %}{% endfor %}</p>
+                        {% if review.text %}<p class="review-text">{{ review.text }}</p>{% endif %}
+                    </div>
+                </div>
+                {% empty %}
+                <p style="color: var(--cuty-muted);">Пока нет отзывов.</p>
+                {% endfor %}
+            </div>
+        </section>
+    </div>
+    {% include "_auth_modals.html" %}
+    {% include "_review_modal.html" %}
+
+    <!-- Модальное окно записи в салон (как регистрация) -->
+    {% if masters %}
+    <div id="book-modal-overlay" class="auth-modal-overlay" aria-hidden="true">
+        <div class="auth-modal-backdrop" data-close-book-modal></div>
+        <div class="auth-modal-container">
+            <div id="modal-book" class="auth-modal book-modal" role="dialog" aria-labelledby="modal-book-title" aria-modal="true">
+                <div class="auth-modal-header">
+                    <h2 id="modal-book-title">Запись в салон</h2>
+                    <button type="button" class="auth-modal-close" data-close-book-modal aria-label="Закрыть">×</button>
+                </div>
+                <form method="post" action="" id="salonBookForm" class="salon-book-form">
+                    {% csrf_token %}
+                    <div class="salon-book-row">
+                        <label class="salon-book-label">Мастер *</label>
+                        <select id="salonBookMaster" required class="salon-book-select" aria-label="Мастер">
+                            <option value="">Выберите мастера</option>
+                            {% for m in masters %}
+                            <option value="{{ m.id }}">{{ m.name }}{% if m.specialty %} — {{ m.specialty }}{% endif %}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="salon-book-row">
+                        <label class="salon-book-label">Дата *</label>
+                        <div class="salon-calendar-wrap">
+                            <div class="salon-calendar-nav">
+                                <button type="button" class="salon-calendar-prev" id="calPrev" aria-label="Предыдущий месяц">←</button>
+                                <span class="salon-calendar-title" id="calTitle"></span>
+                                <button type="button" class="salon-calendar-next" id="calNext" aria-label="Следующий месяц">→</button>
+                            </div>
+                            <div class="salon-calendar-grid" id="salonCalendarGrid"></div>
+                            <input type="hidden" name="date" id="salonBookDate" required>
+                        </div>
+                    </div>
+                    <div class="salon-book-row">
+                        <label class="salon-book-label">Время *</label>
+                        <p class="salon-time-hint" id="salonTimeHint" style="font-size: 0.9rem; color: var(--cuty-muted); margin: 0 0 8px;">Выберите мастера и дату — появятся свободные и занятые слоты.</p>
+                        <div class="salon-time-slots-wrap" id="salonTimeSlotsWrap" style="display: none;">
+                            <div class="salon-time-slots-grid" id="salonTimeSlotsGrid"></div>
+                            <p class="salon-time-legend" style="font-size: 0.8rem; color: var(--cuty-muted); margin: 8px 0 0;"><span class="salon-time-legend-free"></span> — свободно, <span class="salon-time-legend-busy"></span> — занято</p>
+                        </div>
+                        <input type="hidden" name="time" id="salonBookTime" required>
+                    </div>
+                    {% if services %}
+                    <div class="salon-book-row">
+                        <label class="salon-book-label">Услуги</label>
+                        <div class="salon-book-services">
+                            {% for service in services %}
+                            <label class="salon-book-service-item" style="display: flex; align-items: center; gap: 12px;">
+                                <input type="checkbox" name="services" value="{{ service.id }}">
+                                {% if service.image %}<img src="{{ service.image.url }}" alt="" style="width: 48px; height: 48px; object-fit: cover; border-radius: 8px; flex-shrink: 0;">{% endif %}
+                                <span>{{ service.name }} — {{ service.price }} ₽</span>
+                            </label>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endif %}
+                    <div class="salon-book-row">
+                        <label class="salon-book-label">Ваше имя *</label>
+                        <input type="text" name="name" required placeholder="Как к вам обращаться?" class="salon-book-input">
+                    </div>
+                    <div class="salon-book-row">
+                        <label class="salon-book-label">Телефон *</label>
+                        <input type="tel" name="phone" required placeholder="+7 (999) 123-45-67" class="salon-book-input">
+                    </div>
+                    <div class="salon-book-row">
+                        <label class="salon-book-label">Комментарий</label>
+                        <textarea name="comment" rows="2" placeholder="Пожелания..." class="salon-book-input"></textarea>
+                    </div>
+                    <div class="salon-book-actions">
+                        <button type="submit" class="salon-book-submit">Отправить заявку</button>
+                        <button type="button" class="salon-book-close" data-close-book-modal>Закрыть</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <script>
+        (function() {
+            var btn = document.getElementById('servicesDropdownBtn');
+            var list = document.getElementById('servicesDropdownList');
+            if (btn && list) {
+                btn.addEventListener('click', function() {
+                    var open = list.hidden;
+                    list.hidden = !open;
+                    btn.setAttribute('aria-expanded', open);
+                });
+            }
+            var worksBtn = document.getElementById('worksDropdownBtn');
+            var worksList = document.getElementById('worksDropdownList');
+            if (worksBtn && worksList) {
+                worksBtn.addEventListener('click', function() {
+                    var open = worksList.hidden;
+                    worksList.hidden = !open;
+                    worksBtn.setAttribute('aria-expanded', open);
+                });
+            }
+
+            (function() {
+                function smoothScroll(el, delta, duration) {
+                    var start = el.scrollLeft;
+                    var end = Math.max(0, Math.min(el.scrollWidth - el.clientWidth, start + delta));
+                    if (start === end) return;
+                    var isMobile = window.innerWidth <= 768;
+                    duration = duration || (isMobile ? 600 : 400);
+                    var startTime = null;
+                    function easeInOutCubic(t) {
+                        return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+                    }
+                    function step(timestamp) {
+                        if (!startTime) startTime = timestamp;
+                        var progress = Math.min((timestamp - startTime) / duration, 1);
+                        var pos = start + (end - start) * easeInOutCubic(progress);
+                        el.scrollLeft = pos;
+                        if (isMobile) { void el.offsetHeight; }
+                        if (progress < 1) requestAnimationFrame(step);
+                    }
+                    requestAnimationFrame(step);
+                }
+                var track = document.getElementById('salonServicesTrack');
+                var prevBtn = document.getElementById('salonServicesArrowPrev');
+                var nextBtn = document.getElementById('salonServicesArrowNext');
+                if (!track || !prevBtn || !nextBtn) return;
+                var stepVal = 276;
+                var lastScrollAt = 0;
+                function updateArrows() {
+                    prevBtn.disabled = track.scrollLeft <= 0;
+                    nextBtn.disabled = track.scrollLeft >= track.scrollWidth - track.clientWidth - 1;
+                }
+                function goPrev(e) {
+                    if (Date.now() - lastScrollAt < 700) return;
+                    lastScrollAt = Date.now();
+                    if (e) e.preventDefault();
+                    smoothScroll(track, -(track.clientWidth || stepVal));
+                }
+                function goNext(e) {
+                    if (Date.now() - lastScrollAt < 700) return;
+                    lastScrollAt = Date.now();
+                    if (e) e.preventDefault();
+                    smoothScroll(track, track.clientWidth || stepVal);
+                }
+                prevBtn.addEventListener('touchstart', goPrev, { passive: false });
+                prevBtn.addEventListener('click', goPrev);
+                nextBtn.addEventListener('touchstart', goNext, { passive: false });
+                nextBtn.addEventListener('click', goNext);
+                track.addEventListener('scroll', updateArrows);
+                updateArrows();
+            })();
+
+            var bookOverlay = document.getElementById('book-modal-overlay');
+            var bookForm = document.getElementById('salonBookForm');
+            var bookMaster = document.getElementById('salonBookMaster');
+            document.addEventListener('click', function(e) {
+                var btn = e.target && e.target.closest && e.target.closest('.salon-card-book-btn');
+                if (!btn || !bookOverlay) return;
+                var serviceId = btn.getAttribute('data-service-id');
+                bookOverlay.classList.add('is-open');
+                bookOverlay.setAttribute('aria-hidden', 'false');
+                if (bookForm && serviceId) {
+                    bookForm.querySelectorAll('input[name="services"]').forEach(function(cb) {
+                        cb.checked = (cb.value === serviceId);
+                    });
+                }
+            });
+            function closeBookModal() {
+                if (bookOverlay) {
+                    bookOverlay.classList.remove('is-open');
+                    bookOverlay.setAttribute('aria-hidden', 'true');
+                }
+            }
+            document.querySelectorAll('[data-close-book-modal]').forEach(function(el) {
+                el.addEventListener('click', closeBookModal);
+            });
+            if (bookOverlay) {
+                bookOverlay.addEventListener('keydown', function(e) {
+                    if (e.key === 'Escape') closeBookModal();
+                });
+            }
+            if (bookForm && bookMaster) {
+                bookMaster.addEventListener('change', function() {
+                    var id = this.value;
+                    if (id) bookForm.action = '/book/' + id + '/';
+                    loadTimeSlots();
+                });
+                if (bookMaster.value) bookForm.action = '/book/' + bookMaster.value + '/';
+                bookForm.querySelectorAll('input[name="services"]').forEach(function(cb) {
+                    cb.addEventListener('change', loadTimeSlots);
+                });
+            }
+
+            var timeHint = document.getElementById('salonTimeHint');
+            var timeSlotsWrap = document.getElementById('salonTimeSlotsWrap');
+            var timeSlotsGrid = document.getElementById('salonTimeSlotsGrid');
+            var timeInput = document.getElementById('salonBookTime');
+
+            function loadTimeSlots() {
+                var masterId = bookMaster && bookMaster.value;
+                var dateVal = dateInput && dateInput.value;
+                if (!masterId || !dateVal) {
+                    if (timeSlotsWrap) timeSlotsWrap.style.display = 'none';
+                    if (timeHint) timeHint.textContent = 'Выберите мастера и дату — появятся свободные и занятые слоты.';
+                    if (timeInput) { timeInput.value = ''; timeInput.removeAttribute('value'); }
+                    return;
+                }
+                if (timeHint) timeHint.textContent = 'Загрузка слотов…';
+                if (timeSlotsWrap) timeSlotsWrap.style.display = 'block';
+                timeSlotsGrid.innerHTML = '';
+                var url = '/api/master/' + masterId + '/slots/?date=' + encodeURIComponent(dateVal);
+                var serviceIds = bookForm && [].map.call(bookForm.querySelectorAll('input[name="services"]:checked'), function(c) { return c.value; });
+                if (serviceIds && serviceIds.length) url += '&service_ids=' + serviceIds.join(',');
+                fetch(url)
+                    .then(function(r) { return r.json(); })
+                    .then(function(data) {
+                        if (data.slots && data.slots.length) {
+                            timeHint.textContent = 'Выберите время (занятые слоты отмечены):';
+                            data.slots.forEach(function(s) {
+                                var btn = document.createElement('button');
+                                btn.type = 'button';
+                                btn.className = 'salon-time-slot' + (s.free ? '' : ' occupied');
+                                btn.textContent = s.time + (s.free ? '' : ' занято');
+                                if (s.free) {
+                                    btn.addEventListener('click', function() {
+                                        timeSlotsGrid.querySelectorAll('.salon-time-slot.selected').forEach(function(b) { b.classList.remove('selected'); });
+                                        btn.classList.add('selected');
+                                        timeInput.value = s.time;
+                                        timeInput.setAttribute('value', s.time);
+                                    });
+                                }
+                                timeSlotsGrid.appendChild(btn);
+                            });
+                        } else {
+                            timeHint.textContent = 'На эту дату нет доступных слотов (выходной или нет записей в рабочих часах).';
+                            timeSlotsGrid.innerHTML = '';
+                            if (timeInput) timeInput.value = '';
+                        }
+                    })
+                    .catch(function() {
+                        if (timeHint) timeHint.textContent = 'Не удалось загрузить слоты. Проверьте дату и мастера.';
+                        if (timeSlotsWrap) timeSlotsWrap.style.display = 'block';
+                    });
+            }
+
+            var calGrid = document.getElementById('salonCalendarGrid');
+            var calTitle = document.getElementById('calTitle');
+            var calPrev = document.getElementById('calPrev');
+            var calNext = document.getElementById('calNext');
+            var dateInput = document.getElementById('salonBookDate');
+            if (!calGrid || !dateInput) return;
+
+            var MONTHS = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+            var WDAYS = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+            var today = new Date();
+            today.setHours(0,0,0,0);
+
+            var viewYear = today.getFullYear();
+            var viewMonth = today.getMonth();
+
+            function renderCalendar() {
+                calTitle.textContent = MONTHS[viewMonth] + ' ' + viewYear;
+                var first = new Date(viewYear, viewMonth, 1);
+                var last = new Date(viewYear, viewMonth + 1, 0);
+                var startWd = first.getDay();
+                startWd = startWd === 0 ? 7 : startWd;
+                var selectedVal = dateInput.value;
+
+                var html = '';
+                for (var i = 0; i < 7; i++) html += '<span class="salon-calendar-cell weekday">' + WDAYS[i] + '</span>';
+                var empty = startWd - 1;
+                for (var e = 0; e < empty; e++) html += '<span class="salon-calendar-cell"></span>';
+                for (var d = 1; d <= last.getDate(); d++) {
+                    var dDate = new Date(viewYear, viewMonth, d);
+                    dDate.setHours(0,0,0,0);
+                    var isPast = dDate < today;
+                    var ymd = viewYear + '-' + String(viewMonth + 1).padStart(2,'0') + '-' + String(d).padStart(2,'0');
+                    var sel = ymd === selectedVal ? ' selected' : '';
+                    var past = isPast ? ' past' : '';
+                    html += '<span class="salon-calendar-cell day' + past + sel + '" data-date="' + ymd + '" role="button" tabindex="0">' + d + '</span>';
+                }
+                calGrid.innerHTML = html;
+
+                calGrid.querySelectorAll('.salon-calendar-cell.day:not(.past)').forEach(function(cell) {
+                    cell.addEventListener('click', function() {
+                        var d = this.getAttribute('data-date');
+                        if (!d) return;
+                        calGrid.querySelectorAll('.salon-calendar-cell.day.selected').forEach(function(c){ c.classList.remove('selected'); });
+                        this.classList.add('selected');
+                        dateInput.value = d;
+                        if (typeof loadTimeSlots === 'function') loadTimeSlots();
+                    });
+                    cell.addEventListener('keydown', function(e) {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            this.click();
+                        }
+                    });
+                });
+            }
+
+            if (calPrev) calPrev.addEventListener('click', function() {
+                viewMonth--;
+                if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+                renderCalendar();
+            });
+            if (calNext) calNext.addEventListener('click', function() {
+                viewMonth++;
+                if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+                renderCalendar();
+            });
+
+            renderCalendar();
+        })();
+    </script>
+</body>
+</html>

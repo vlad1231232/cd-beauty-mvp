@@ -1,0 +1,26 @@
+<div class="blob-bg" aria-hidden="true">
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+    <div class="blob blob-3"></div>
+</div>
+<style>
+.blob-bg {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    overflow: hidden;
+}
+.blob-bg .blob {
+    position: absolute;
+    border-radius: 40% 60% 70% 30% / 50% 40% 60% 50%;
+    will-change: transform;
+}
+.blob-bg .blob-1 { width: 180px; height: 180px; background: rgba(180,180,180,0.18); top: 8%; left: 5%; animation: blob-float 12s ease-in-out infinite; }
+.blob-bg .blob-2 { width: 140px; height: 140px; background: rgba(200,200,200,0.14); top: 15%; right: 8%; animation: blob-float 10s ease-in-out infinite 1.5s; }
+.blob-bg .blob-3 { width: 160px; height: 160px; background: rgba(190,190,190,0.22); bottom: 20%; left: 10%; animation: blob-float 14s ease-in-out infinite 0.5s; }
+@keyframes blob-float {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    50% { transform: translate(15px, -20px) scale(1.05); }
+}
+</style>

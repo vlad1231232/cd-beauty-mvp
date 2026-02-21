@@ -1,0 +1,339 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page cabinet-page" style="max-width: 900px; margin: 0 auto; padding: 32px;">
+    <h1 style="font-family: 'Cormorant Garamond', serif; font-size: 1.75rem; font-weight: 600; color: var(--text); margin: 0 0 8px;">Личный кабинет</h1>
+    <p style="color: var(--text-muted); font-size: 0.95rem; margin-bottom: 24px;">{{ master.name }}{% if master.specialty %} — {{ master.specialty }}{% endif %}</p>
+
+    {% for message in messages %}
+    <div style="margin-bottom: 16px; padding: 12px 16px; background: {% if message.tags == 'error' %}var(--cuty-error){% else %}var(--cuty-success){% endif %}; color: white; border-radius: var(--radius-sm);">{{ message }}</div>
+    {% endfor %}
+
+    {% if salon %}
+    <div class="cabinet-grid">
+        <div class="cabinet-card">
+            <h2 style="font-size: 1.25rem; margin: 0 0 12px;">{{ salon.name }}</h2>
+            {% if salon.address %}<p style="color: var(--text-muted); font-size: 0.9rem; margin: 0 0 16px;">{{ salon.address }}</p>{% endif %}
+            <a href="{% url 'salon_detail' salon.slug %}" class="cuty-btn" style="display: inline-block;">Открыть страницу салона</a>
+        </div>
+
+        <nav class="cabinet-nav cabinet-nav-cards">
+            <a href="{% url 'cabinet_edit_salon' %}" class="cabinet-nav-card">
+                <div class="cabinet-nav-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                    </svg>
+                </div>
+                <span class="cabinet-nav-label">Редактировать<br>салон</span>
+            </a>
+            <a href="{% url 'cabinet_journal' %}" class="cabinet-nav-card">
+                <div class="cabinet-nav-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                        <polyline points="14 2 14 8 20 8"/>
+                        <line x1="16" y1="13" x2="8" y2="13"/>
+                        <line x1="16" y1="17" x2="8" y2="17"/>
+                        <polyline points="10 9 9 9 8 9"/>
+                    </svg>
+                </div>
+                <span class="cabinet-nav-label">Журнал<br>записей</span>
+            </a>
+            <a href="{% url 'cabinet_finances' %}" class="cabinet-nav-card">
+                <div class="cabinet-nav-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="1" y="4" width="22" height="16" rx="2"/>
+                        <line x1="1" y1="10" x2="23" y2="10"/>
+                        <path d="M12 15h.01"/>
+                    </svg>
+                </div>
+                <span class="cabinet-nav-label">Финансы</span>
+            </a>
+            <a href="{% url 'cabinet_stats' %}" class="cabinet-nav-card">
+                <div class="cabinet-nav-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="20" x2="18" y2="10"/>
+                        <line x1="12" y1="20" x2="12" y2="4"/>
+                        <line x1="6" y1="20" x2="6" y2="14"/>
+                    </svg>
+                </div>
+                <span class="cabinet-nav-label">Статистика и<br>аналитика</span>
+            </a>
+        </nav>
+
+        <section class="cabinet-section cabinet-clients" style="margin-top: 24px;">
+            <h2 style="font-size: 1.25rem; margin: 0 0 16px; color: var(--text);">Мои клиенты</h2>
+            <p style="font-size: 0.9rem; color: var(--text-muted); margin: 0 0 16px;">По последнему визиту: постоянные (до 60 дней), спящие (60–180 дней), пропали (более 180 дней).</p>
+            <div class="client-tabs" style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px;">
+                <button type="button" class="client-tab cuty-btn" data-tab="permanent" style="padding: 8px 16px;">Постоянные ({{ clients_permanent|length }})</button>
+                <button type="button" class="client-tab cuty-btn" data-tab="sleeping" style="padding: 8px 16px; background: var(--cuty-bg); color: var(--text); border: 1px solid var(--border);">Спящие ({{ clients_sleeping|length }})</button>
+                <button type="button" class="client-tab cuty-btn" data-tab="lost" style="padding: 8px 16px; background: var(--cuty-bg); color: var(--text); border: 1px solid var(--border);">Пропали ({{ clients_lost|length }})</button>
+            </div>
+            <div class="client-panel" id="panel-permanent" style="display: block;">
+                {% if clients_permanent %}
+                <ul class="client-list" style="list-style: none; padding: 0; margin: 0;">
+                    {% for c in clients_permanent|slice:":3" %}
+                    <li class="client-list-item">
+                        <span><strong>{{ c.client_name }}</strong> — {{ c.client_phone }}</span>
+                        <span class="client-list-meta">визитов: {{ c.visits_count }}, последний: {{ c.last_visit|date:"d.m.Y" }}</span>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% if clients_permanent|length > 3 %}
+                <button type="button" class="client-list-all-btn" data-full-list="client-full-permanent">Список всех клиентов</button>
+                <div id="client-full-permanent" class="client-full-list-src" style="display:none;">
+                    {% for c in clients_permanent %}
+                    <div class="client-modal-row"><strong>{{ c.client_name }}</strong> — {{ c.client_phone }}</div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+                {% else %}
+                <p style="color: var(--text-muted); margin: 0;">Пока нет клиентов в этом сегменте.</p>
+                {% endif %}
+            </div>
+            <div class="client-panel" id="panel-sleeping" style="display: none;">
+                {% if clients_sleeping %}
+                <ul class="client-list" style="list-style: none; padding: 0; margin: 0;">
+                    {% for c in clients_sleeping|slice:":3" %}
+                    <li class="client-list-item">
+                        <span><strong>{{ c.client_name }}</strong> — {{ c.client_phone }}</span>
+                        <span class="client-list-meta">визитов: {{ c.visits_count }}, последний: {{ c.last_visit|date:"d.m.Y" }}</span>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% if clients_sleeping|length > 3 %}
+                <button type="button" class="client-list-all-btn" data-full-list="client-full-sleeping">Список всех клиентов</button>
+                <div id="client-full-sleeping" class="client-full-list-src" style="display:none;">
+                    {% for c in clients_sleeping %}
+                    <div class="client-modal-row"><strong>{{ c.client_name }}</strong> — {{ c.client_phone }}</div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+                {% else %}
+                <p style="color: var(--text-muted); margin: 0;">Пока нет клиентов в этом сегменте.</p>
+                {% endif %}
+            </div>
+            <div class="client-panel" id="panel-lost" style="display: none;">
+                {% if clients_lost %}
+                <ul class="client-list" style="list-style: none; padding: 0; margin: 0;">
+                    {% for c in clients_lost|slice:":3" %}
+                    <li class="client-list-item">
+                        <span><strong>{{ c.client_name }}</strong> — {{ c.client_phone }}</span>
+                        <span class="client-list-meta">визитов: {{ c.visits_count }}, последний: {{ c.last_visit|date:"d.m.Y" }}</span>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% if clients_lost|length > 3 %}
+                <button type="button" class="client-list-all-btn" data-full-list="client-full-lost">Список всех клиентов</button>
+                <div id="client-full-lost" class="client-full-list-src" style="display:none;">
+                    {% for c in clients_lost %}
+                    <div class="client-modal-row"><strong>{{ c.client_name }}</strong> — {{ c.client_phone }}</div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+                {% else %}
+                <p style="color: var(--text-muted); margin: 0;">Пока нет клиентов в этом сегменте.</p>
+                {% endif %}
+            </div>
+        </section>
+
+        <section class="cabinet-section cabinet-blacklist" style="margin-top: 24px;">
+            <h2 style="font-size: 1.25rem; margin: 0 0 16px; color: var(--text);">Чёрный список</h2>
+            <p style="font-size: 0.9rem; color: var(--text-muted); margin: 0 0 12px;">Номера из чёрного списка не смогут записаться в салон.</p>
+            <form method="post" action="{% url 'cabinet_add_blacklist' %}" style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-bottom: 16px;">
+                {% csrf_token %}
+                <div>
+                    <label style="display: block; margin-bottom: 4px; font-size: 0.9rem; color: var(--text-muted);">Номер телефона</label>
+                    <input type="text" name="phone" placeholder="+7 (999) 123-45-67" required style="padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); min-width: 180px;">
+                </div>
+                <div>
+                    <label style="display: block; margin-bottom: 4px; font-size: 0.9rem; color: var(--text-muted);">Комментарий (необязательно)</label>
+                    <input type="text" name="comment" placeholder="Причина" style="padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); min-width: 160px;">
+                </div>
+                <button type="submit" class="cuty-btn" style="padding: 10px 18px;">Добавить в чёрный список</button>
+            </form>
+            {% if blacklist %}
+            <ul style="list-style: none; padding: 0; margin: 0;">
+                {% for b in blacklist %}
+                <li style="padding: 10px 14px; background: var(--cuty-bg); border-radius: var(--radius-sm); margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; gap: 12px;">
+                    <span><strong>{{ b.phone_normalized }}</strong>{% if b.comment %} — {{ b.comment }}{% endif %}</span>
+                    <form method="post" action="{% url 'cabinet_remove_blacklist' b.id %}" style="display: inline;" onsubmit="return confirm('Удалить номер из чёрного списка?');">
+                        {% csrf_token %}
+                        <button type="submit" style="padding: 6px 12px; font-size: 0.85rem; background: transparent; color: var(--cuty-error); border: 1px solid var(--cuty-error); border-radius: var(--radius-xs); cursor: pointer;">Удалить</button>
+                    </form>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p style="color: var(--text-muted); margin: 0;">Чёрный список пуст.</p>
+            {% endif %}
+        </section>
+    </div>
+    {% else %}
+    <div class="cabinet-card" style="background: var(--cuty-accent-soft); border-color: var(--accent);">
+        <p style="margin: 0 0 16px; color: var(--text);">У вас пока нет салона. Создайте компанию, чтобы начать принимать записи.</p>
+        <a href="{% url 'create_salon_step_sphere' %}" class="cuty-btn" style="display: inline-block;">Создать салон</a>
+    </div>
+    {% endif %}
+
+    <p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 24px;"><a href="{% url 'home' %}" style="color: var(--accent);">← На главную</a></p>
+</div>
+
+{% if salon %}
+<div id="client-list-modal-overlay" class="client-modal-overlay" aria-hidden="true">
+    <div class="client-modal-backdrop" data-close-modal></div>
+    <div class="client-modal">
+        <div class="client-modal-header">
+            <h3>Список всех клиентов</h3>
+            <button type="button" class="client-modal-close" data-close-modal aria-label="Закрыть">×</button>
+        </div>
+        <div id="client-modal-content" class="client-modal-content"></div>
+    </div>
+</div>
+{% endif %}
+
+<style>
+.cabinet-grid { display: grid; gap: 24px; margin-bottom: 24px; }
+.cabinet-card { background: var(--bg-card); padding: 24px; border-radius: var(--radius); border: 1px solid var(--border); }
+.cabinet-nav { display: flex; flex-wrap: wrap; gap: 16px; }
+.cabinet-nav-cards {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 20px;
+}
+.cabinet-nav-card {
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+    min-height: 140px; padding: 24px 16px; background: var(--bg-card);
+    border-radius: 20px; border: 1px solid var(--border);
+    text-decoration: none; color: var(--text);
+    transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+    text-align: center;
+}
+.cabinet-nav-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+    border-color: var(--accent);
+    color: var(--text);
+}
+.cabinet-nav-icon {
+    width: 56px; height: 56px; border-radius: 50%;
+    background: rgba(76, 175, 80, 0.12);
+    display: flex; align-items: center; justify-content: center;
+    margin-bottom: 14px;
+    flex-shrink: 0;
+}
+.cabinet-nav-icon svg { width: 28px; height: 28px; stroke: var(--cuty-accent); }
+.cabinet-nav-card:hover .cabinet-nav-icon svg { stroke: var(--cuty-accent); }
+.cabinet-nav-label {
+    font-size: 0.95rem; font-weight: 500; line-height: 1.35;
+    margin: 0;
+}
+.cabinet-nav-item {
+    display: inline-block; padding: 12px 20px; background: var(--cuty-accent-soft);
+    color: var(--cuty-text); border-radius: var(--radius-sm); text-decoration: none;
+    font-size: 0.95rem; font-weight: 500; border: 1px solid transparent;
+    transition: background 0.2s, border-color 0.2s;
+}
+.cabinet-nav-item:hover { background: var(--cuty-accent); color: white; border-color: var(--cuty-accent); }
+.cabinet-section { background: var(--bg-card); padding: 24px; border-radius: var(--radius); border: 1px solid var(--border); }
+.client-list-item { padding: 10px 14px; background: var(--cuty-bg); border-radius: var(--radius-sm); margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.client-list-meta { font-size: 0.85rem; color: var(--text-muted); }
+.client-list-all-btn {
+    margin-top: 12px; padding: 10px 20px;
+    background: transparent; color: var(--accent);
+    border: 1px solid var(--accent); border-radius: var(--radius-sm);
+    font-size: 0.95rem; font-weight: 500; cursor: pointer;
+    transition: background 0.2s, color 0.2s;
+}
+.client-list-all-btn:hover { background: var(--cuty-accent-soft); }
+.client-modal-overlay {
+    position: fixed; inset: 0; z-index: 1000;
+    display: flex; align-items: center; justify-content: center;
+    padding: 24px; opacity: 0; visibility: hidden;
+    transition: opacity 0.25s, visibility 0.25s;
+}
+.client-modal-overlay.is-open { opacity: 1; visibility: visible; }
+.client-modal-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,0.4); cursor: pointer; }
+.client-modal {
+    position: relative; z-index: 1;
+    width: 100%; max-width: 420px; max-height: 70vh;
+    background: var(--bg-card); border-radius: var(--radius);
+    box-shadow: 0 16px 48px rgba(0,0,0,0.2);
+    border: 1px solid var(--border);
+    overflow: hidden; display: flex; flex-direction: column;
+}
+.client-modal-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 20px 24px; border-bottom: 1px solid var(--border);
+}
+.client-modal-header h3 { margin: 0; font-size: 1.2rem; font-family: 'Cormorant Garamond', serif; color: var(--text); }
+.client-modal-close {
+    width: 36px; height: 36px; border: none; background: transparent;
+    font-size: 1.5rem; color: var(--text-muted); cursor: pointer;
+    line-height: 1; border-radius: var(--radius-xs);
+}
+.client-modal-close:hover { color: var(--text); }
+.client-modal-content {
+    padding: 20px 24px; overflow-y: auto; flex: 1;
+}
+.client-modal-row { padding: 12px 0; border-bottom: 1px solid var(--border); font-size: 0.95rem; color: var(--text); }
+.client-modal-row:last-child { border-bottom: none; }
+.client-tab.active { background: var(--cuty-accent) !important; color: white !important; border-color: var(--cuty-accent) !important; }
+@media (max-width: 600px) {
+    .cabinet-nav-cards { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .cabinet-nav-card { min-height: 120px; padding: 20px 12px; }
+    .cabinet-nav-icon { width: 48px; height: 48px; margin-bottom: 10px; }
+    .cabinet-nav-icon svg { width: 24px; height: 24px; }
+    .cabinet-nav-label { font-size: 0.85rem; }
+    .cabinet-nav-item { text-align: center; }
+    .client-list-item { flex-direction: column; align-items: flex-start !important; }
+}
+</style>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    var tabs = document.querySelectorAll('.client-tab');
+    var panels = document.querySelectorAll('.client-panel');
+    tabs.forEach(function(tab) {
+        tab.addEventListener('click', function() {
+            var t = this.getAttribute('data-tab');
+            tabs.forEach(function(btn) {
+                btn.classList.remove('active');
+                btn.style.background = ''; btn.style.color = ''; btn.style.borderColor = '';
+                if (btn.getAttribute('data-tab') !== t) {
+                    btn.style.background = 'var(--cuty-bg)'; btn.style.color = 'var(--text)'; btn.style.border = '1px solid var(--border)';
+                }
+            });
+            this.classList.add('active');
+            this.style.background = ''; this.style.color = ''; this.style.borderColor = '';
+            panels.forEach(function(p) {
+                p.style.display = p.id === 'panel-' + t ? 'block' : 'none';
+            });
+        });
+    });
+
+    var overlay = document.getElementById('client-list-modal-overlay');
+    var contentEl = document.getElementById('client-modal-content');
+    var allBtn = document.querySelectorAll('.client-list-all-btn');
+    function closeModal() {
+        if (overlay) overlay.classList.remove('is-open');
+        overlay.setAttribute('aria-hidden', 'true');
+    }
+    allBtn.forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            var id = this.getAttribute('data-full-list');
+            var src = id ? document.getElementById(id) : null;
+            if (contentEl && src) {
+                contentEl.innerHTML = src.innerHTML;
+                if (overlay) {
+                    overlay.classList.add('is-open');
+                    overlay.setAttribute('aria-hidden', 'false');
+                }
+            }
+        });
+    });
+    if (overlay) {
+        overlay.querySelectorAll('[data-close-modal]').forEach(function(el) {
+            el.addEventListener('click', closeModal);
+        });
+    }
+});
+</script>
+{% endblock %}

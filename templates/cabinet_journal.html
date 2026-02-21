@@ -1,0 +1,566 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page journal-page" style="max-width: 900px; margin: 0 auto; padding: 32px;">
+    <h1 style="font-family: 'Cormorant Garamond', serif; font-size: 1.75rem; font-weight: 600; color: var(--text); margin: 0 0 8px;">Журнал записей</h1>
+    {% if salon_masters|length > 1 %}
+    <div class="journal-master-switcher" style="margin-bottom: 20px;">
+        <span style="font-size: 0.95rem; color: var(--cuty-muted); margin-right: 12px;">Мастер:</span>
+        {% for m in salon_masters %}
+        <a href="{% url 'cabinet_journal' %}?master_id={{ m.id }}{% if view_mode == 'week' %}&view=week&week={{ week_start }}{% else %}&year={{ year }}&month={{ month }}{% endif %}" class="journal-master-tab {% if m.id == current_master_id %}active{% endif %}" style="display: inline-block; padding: 8px 14px; margin-right: 8px; margin-bottom: 8px; border-radius: var(--cuty-radius-sm); text-decoration: none; font-size: 0.95rem; background: var(--bg-card); border: 1px solid var(--cuty-border); color: var(--cuty-text);">{{ m.name }}</a>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p style="color: var(--text-muted); margin-bottom: 24px;">{{ master.name }}</p>
+    {% endif %}
+
+    <section class="journal-section" style="background: var(--bg-card); border: 1px solid var(--cuty-border); border-radius: var(--cuty-radius); padding: 20px; margin-bottom: 24px;">
+        <h2 style="font-size: 1.1rem; margin: 0 0 16px; color: var(--cuty-text);">Рабочее время</h2>
+        {% if can_edit_hours %}
+        <form method="post" style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end;">
+            {% csrf_token %}
+            <input type="hidden" name="form_type" value="working_hours">
+            <input type="hidden" name="year" value="{{ year }}">
+            <input type="hidden" name="month" value="{{ month }}">
+            <div>
+                <label style="display: block; margin-bottom: 6px; font-size: 0.9rem; color: var(--cuty-muted);">С</label>
+                <input type="time" name="work_from" value="{{ master.work_from|time:'H:i' }}" step="1800" style="padding: 10px 14px; border: 1px solid var(--cuty-border); border-radius: var(--cuty-radius-sm);">
+            </div>
+            <div>
+                <label style="display: block; margin-bottom: 6px; font-size: 0.9rem; color: var(--cuty-muted);">До</label>
+                <input type="time" name="work_to" value="{{ master.work_to|time:'H:i' }}" step="1800" style="padding: 10px 14px; border: 1px solid var(--cuty-border); border-radius: var(--cuty-radius-sm);">
+            </div>
+            <button type="submit" class="cuty-btn" style="padding: 10px 20px;">Сохранить</button>
+        </form>
+        {% else %}
+        <p style="margin: 0; font-size: 1rem; color: var(--cuty-text);">{{ master.work_from|time:"H:i" }} — {{ master.work_to|time:"H:i" }}</p>
+        <p style="margin: 8px 0 0; font-size: 0.85rem; color: var(--cuty-muted);">Редактировать можно только своё расписание</p>
+        {% endif %}
+    </section>
+
+    <div class="journal-view-tabs" style="display: flex; gap: 8px; margin-bottom: 20px;">
+        <a href="{% url 'cabinet_journal' %}?{% if current_master_id %}master_id={{ current_master_id }}&{% endif %}year={{ year }}&month={{ month }}" class="journal-view-tab {% if view_mode == 'month' %}active{% endif %}" style="padding: 10px 18px; border-radius: var(--cuty-radius-sm); text-decoration: none; font-weight: 500; background: var(--bg-card); border: 1px solid var(--cuty-border); color: var(--cuty-text);">Месяц</a>
+        <a href="{% url 'cabinet_journal' %}?{% if current_master_id %}master_id={{ current_master_id }}&{% endif %}view=week{% if view_mode == 'week' %}&week={{ week_start }}{% endif %}" class="journal-view-tab {% if view_mode == 'week' %}active{% endif %}" style="padding: 10px 18px; border-radius: var(--cuty-radius-sm); text-decoration: none; font-weight: 500; background: var(--bg-card); border: 1px solid var(--cuty-border); color: var(--cuty-text);">Неделя</a>
+    </div>
+
+    {% if view_mode == 'month' %}
+    <div class="journal-nav" style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; flex-wrap: wrap; gap: 16px;">
+        <a href="{% url 'cabinet_journal' %}?{% if current_master_id %}master_id={{ current_master_id }}&{% endif %}year={{ prev_year }}&month={{ prev_month }}" style="padding: 10px 20px; background: var(--cuty-accent-soft); color: var(--cuty-text); border-radius: var(--cuty-radius-sm); text-decoration: none; font-weight: 500;">← {{ prev_month }}/{{ prev_year }}</a>
+        <h2 style="margin: 0; font-size: 1.25rem; color: var(--text);">{{ month_name }} {{ year }}</h2>
+        <a href="{% url 'cabinet_journal' %}?{% if current_master_id %}master_id={{ current_master_id }}&{% endif %}year={{ next_year }}&month={{ next_month }}" style="padding: 10px 20px; background: var(--cuty-accent-soft); color: var(--cuty-text); border-radius: var(--cuty-radius-sm); text-decoration: none; font-weight: 500;">{{ next_month }}/{{ next_year }} →</a>
+    </div>
+
+    <div class="journal-calendar glass-card">
+        <div class="calendar-weekdays">
+            <span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span>
+        </div>
+        {% for week in calendar %}
+        <div class="calendar-week">
+            {% for day in week %}
+            {% if day %}
+            <div class="calendar-day" data-date="{{ year }}-{{ month|stringformat:"02d" }}-{{ day|stringformat:"02d" }}">
+                <span class="day-num">{{ day }}</span>
+                <span class="day-dots" style="display:none;"></span>
+            </div>
+            {% else %}
+            <div class="calendar-day empty"></div>
+            {% endif %}
+            {% endfor %}
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if view_mode == 'week' %}
+    <div class="journal-week-nav" style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; flex-wrap: wrap; gap: 16px; padding: 16px 20px; background: var(--bg-card); border-radius: var(--cuty-radius); border: 1px solid var(--cuty-border);">
+        <a href="{% url 'cabinet_journal' %}?{% if current_master_id %}master_id={{ current_master_id }}&{% endif %}view=week&week={{ prev_week }}" style="display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; background: var(--bg-card); border: 1px solid var(--cuty-border); border-radius: var(--cuty-radius-sm); text-decoration: none; font-size: 1.2rem; color: var(--cuty-text);">←</a>
+        <h2 style="margin: 0; font-size: 1.25rem; color: var(--text);">{{ week_label }}</h2>
+        <a href="{% url 'cabinet_journal' %}?{% if current_master_id %}master_id={{ current_master_id }}&{% endif %}view=week&week={{ next_week }}" style="display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; background: var(--bg-card); border: 1px solid var(--cuty-border); border-radius: var(--cuty-radius-sm); text-decoration: none; font-size: 1.2rem; color: var(--cuty-text);">→</a>
+    </div>
+    <div class="journal-week-wrap" style="padding: 20px; margin-bottom: 24px; overflow-x: auto; background: var(--bg-card); border-radius: var(--cuty-radius); border: 1px solid var(--cuty-border);">
+        <table class="journal-week-grid" style="border-collapse: collapse; min-width: 100%; table-layout: fixed;">
+            <thead>
+                <tr>
+                    <th class="week-time-col" style="width: 64px; min-width: 64px; padding: 12px 8px; text-align: left; font-size: 0.85rem; font-weight: 600; color: var(--cuty-muted); vertical-align: bottom;"></th>
+                    {% for wd in week_dates %}
+                    <th class="week-day-col {% if wd.date_str in days_off_week %}day-off{% endif %}" style="padding: 12px 8px; text-align: center; font-size: 0.9rem; font-weight: 600; color: var(--cuty-text); vertical-align: bottom; border-left: 1px solid var(--cuty-border);" data-date="{{ wd.date_str }}">
+                        <div>{{ wd.weekday_name }}, {{ wd.day_num }}</div>
+                        <div style="font-size: 0.8rem; font-weight: 400; color: var(--cuty-muted);">{{ wd.month_name }}</div>
+                    </th>
+                    {% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for slot in time_slots %}
+                <tr>
+                    <td class="week-time-cell" style="padding: 8px; font-size: 0.85rem; color: var(--cuty-muted); border-top: 1px solid var(--cuty-border);">{{ slot }}</td>
+                    {% for wd in week_dates %}
+                    <td class="week-cell {% if wd.date_str in days_off_week %}day-off-cell{% endif %} {% if view_mode == 'week' and break_cells_list and wd.date_str|add:'|'|add:slot in break_cells_list %}break-cell{% endif %}" style="min-height: 36px; padding: 4px; border: 1px solid var(--cuty-border); vertical-align: top; cursor: pointer;" data-date="{{ wd.date_str }}" data-time="{{ slot }}">
+                        {% if view_mode == 'week' and break_cells_list and wd.date_str|add:'|'|add:slot in break_cells_list %}
+                        <span class="week-break-sign" title="Перерыв">z z z</span>
+                        {% endif %}
+                        {% for apt in appointments_week %}
+                        {% if apt.date_str == wd.date_str and apt.time_str == slot %}
+                        <div class="week-apt-block {% if apt.status == 'completed' %}week-apt-completed{% endif %} {% if apt.status == 'no_show' %}week-apt-no-show{% endif %}" style="{% if apt.status != 'no_show' %}background: var(--cuty-accent-soft); border: 1px solid var(--cuty-accent);{% endif %} border-radius: var(--cuty-radius-xs); padding: 6px 8px; font-size: 0.8rem;">
+                            <strong>{{ apt.client_name }}</strong><br>
+                            <span style="color: var(--cuty-muted);">{{ apt.time_str }}</span>{% if apt.status == 'completed' %} <span class="week-apt-done">✓</span>{% endif %}{% if apt.status == 'no_show' %} <span class="week-apt-no-show-label">не явился</span>{% endif %}
+                        </div>
+                        {% endif %}
+                        {% endfor %}
+                    </td>
+                    {% endfor %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+
+    <p style="margin-top: 24px; margin-bottom: 8px;"><small style="color: var(--cuty-muted);">Клик по дню — записи и выходной. Красный — выходной, зелёный — выполненные записи, серый — не явился.</small></p>
+    <p style="margin-top: 8px;"><a href="{% url 'cabinet' %}" style="color: var(--accent);">← В кабинет</a></p>
+</div>
+
+<div id="journal-popup-overlay" class="journal-popup-overlay" aria-hidden="true">
+    <div class="journal-popup-backdrop" data-close-popup></div>
+    <div class="journal-popup">
+        <div class="journal-popup-header">
+            <h3 id="journal-popup-title">Записи</h3>
+            <button type="button" class="journal-popup-close" data-close-popup aria-label="Закрыть">×</button>
+        </div>
+        <div id="journal-popup-content" class="journal-popup-content"></div>
+    </div>
+</div>
+
+<script id="journal-appointments-data" type="application/json">{{ appointments_json|safe }}</script>
+{% if view_mode == 'week' %}
+<script id="journal-week-appointments-data" type="application/json">{{ week_appointments_by_date_json|safe }}</script>
+<script id="journal-week-days-off" type="application/json">{{ days_off_week_json|safe }}</script>
+{% endif %}
+<script id="journal-view-mode" type="application/json">"{{ view_mode }}"</script>
+<script id="journal-can-edit" type="application/json">{% if can_edit_hours %}true{% else %}false{% endif %}</script>
+<script id="journal-urls" type="application/json">{"complete": "{% url 'cabinet_complete_appointment' 0 %}", "noShow": "{% url 'cabinet_no_show_appointment' 0 %}", "edit": "{% url 'cabinet_edit_appointment' 0 %}", "delete": "{% url 'cabinet_delete_appointment' 0 %}", "addBreak": "{% url 'cabinet_add_break' %}", "removeBreak": "{% url 'cabinet_remove_break' 0 %}", "addAppointment": "{% url 'cabinet_add_appointment' %}", "searchClients": "{% url 'cabinet_search_clients' %}"}</script>
+<script id="journal-breaks-data" type="application/json">{{ breaks_by_date_json|safe }}</script>
+<script id="journal-csrf" type="application/json">{"token": "{{ csrf_token }}"}</script>
+<script id="journal-today" type="application/json">"{{ today }}"</script>
+<script id="journal-days-off" type="application/json">{{ days_off_json|safe }}</script>
+<script id="journal-toggle-day-off-url" type="application/json">"{% url 'cabinet_toggle_day_off' %}"</script>
+<script id="journal-return-url" type="application/json">"{{ journal_return_url|escapejs }}"</script>
+
+<style>
+.journal-calendar {
+    padding: 20px;
+    margin-bottom: 24px;
+    background: var(--bg-card);
+    border-radius: var(--cuty-radius);
+    border: 1px solid var(--cuty-border);
+}
+.calendar-weekdays {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 4px;
+    margin-bottom: 12px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--cuty-muted);
+    text-align: center;
+}
+.calendar-week {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 4px;
+    margin-bottom: 4px;
+}
+.calendar-day {
+    min-height: 56px;
+    padding: 8px;
+    border-radius: var(--cuty-radius-xs);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    transition: background 0.2s;
+    border: 1px solid transparent;
+}
+.calendar-day:not(.empty):hover {
+    background: var(--cuty-accent-soft);
+    border-color: var(--cuty-accent);
+}
+.calendar-day.today {
+    border-color: var(--cuty-accent);
+    background: var(--cuty-accent-soft);
+}
+.calendar-day.empty {
+    cursor: default;
+    background: var(--cuty-bg);
+}
+.calendar-day.day-off { background: rgba(232, 90, 79, 0.2); border-color: var(--cuty-error); }
+.calendar-day.day-off .day-num { color: var(--cuty-error); }
+.calendar-day.day-has-completed { background: rgba(76, 175, 80, 0.2); border-color: var(--cuty-success); }
+.calendar-day.day-has-completed .day-dots { color: var(--cuty-success); }
+.day-num { font-size: 1rem; font-weight: 500; color: var(--cuty-text); }
+.day-dots { font-size: 0.6rem; color: var(--cuty-accent); margin-top: 2px; }
+.journal-apt-item-completed { border-left: 3px solid var(--cuty-success); background: rgba(76, 175, 80, 0.08); }
+.journal-apt-item-no-show { border-left: 3px solid #9e9e9e; background: rgba(158, 158, 158, 0.2); color: #616161; }
+.journal-apt-item-no-show .journal-apt-time,
+.journal-apt-item-no-show .journal-apt-client { color: #757575; }
+.journal-apt-badge { display: inline-block; font-size: 0.75rem; font-weight: 600; color: var(--cuty-success); margin-bottom: 4px; }
+.journal-apt-badge-no-show { color: #757575; }
+.week-apt-completed { background: rgba(76, 175, 80, 0.2); border: 1px solid var(--cuty-success); }
+.week-apt-no-show { background: rgba(158, 158, 158, 0.25); border: 1px solid #9e9e9e; color: #616161; }
+.week-apt-no-show strong { color: #616161; }
+.week-apt-no-show-label { font-size: 0.7rem; color: #757575; font-weight: normal; }
+.week-apt-done { color: var(--cuty-success); font-weight: bold; }
+.journal-popup-overlay {
+    position: fixed; inset: 0; z-index: 1000;
+    display: flex; align-items: center; justify-content: center;
+    padding: 24px; opacity: 0; visibility: hidden;
+    transition: opacity 0.25s, visibility 0.25s;
+}
+.journal-popup-overlay.is-open { opacity: 1; visibility: visible; }
+.journal-popup-backdrop {
+    position: absolute; inset: 0;
+    background: rgba(74,72,69,0.5);
+    cursor: pointer;
+}
+.journal-popup {
+    position: relative; z-index: 1;
+    width: 100%; max-width: 480px; max-height: 80vh;
+    background: var(--bg-card);
+    border-radius: var(--cuty-radius);
+    box-shadow: 0 16px 48px rgba(74,72,69,0.25);
+    border: 1px solid var(--cuty-border);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+.journal-popup-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--cuty-border);
+}
+.journal-popup-header h3 {
+    margin: 0; font-size: 1.2rem;
+    font-family: 'Cormorant Garamond', serif;
+    color: var(--cuty-text);
+}
+.journal-popup-close {
+    width: 36px; height: 36px;
+    border: none; background: transparent;
+    font-size: 1.5rem; color: var(--cuty-muted);
+    cursor: pointer; line-height: 1;
+    border-radius: var(--cuty-radius-xs);
+}
+.journal-popup-close:hover { color: var(--cuty-text); }
+.journal-popup-content {
+    padding: 20px 24px;
+    overflow-y: auto;
+    flex: 1;
+}
+.journal-apt-item {
+    padding: 16px 0;
+    border-bottom: 1px solid var(--cuty-border);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.journal-apt-item:last-child { border-bottom: none; }
+.journal-apt-time { font-weight: 600; color: var(--cuty-text); font-size: 1rem; }
+.journal-apt-client { color: var(--cuty-text); }
+.journal-apt-details { font-size: 0.9rem; color: var(--cuty-muted); }
+.journal-apt-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.journal-apt-actions form { display: inline; }
+.journal-apt-actions button, .journal-apt-actions a {
+    padding: 6px 12px; font-size: 0.85rem;
+    border-radius: var(--cuty-radius-xs);
+    cursor: pointer;
+    text-decoration: none;
+    border: 1px solid;
+}
+.journal-empty { color: var(--cuty-muted); text-align: center; padding: 24px; }
+.journal-day-off-btn {
+    margin-top: 16px; padding: 10px 18px;
+    background: transparent; color: var(--cuty-error);
+    border: 1px solid var(--cuty-error); border-radius: var(--cuty-radius-xs);
+    cursor: pointer; font-size: 0.9rem;
+}
+.journal-day-off-btn.is-off { background: var(--cuty-error); color: white; }
+.journal-day-off-btn:hover { opacity: 0.9; }
+.journal-view-tab:hover { background: var(--cuty-accent-soft); border-color: var(--cuty-accent); }
+.journal-view-tab.active { background: var(--cuty-accent); color: white; border-color: var(--cuty-accent); }
+.journal-master-tab:hover { background: var(--cuty-accent-soft); border-color: var(--cuty-accent); }
+.journal-master-tab.active { background: var(--cuty-accent); color: white; border-color: var(--cuty-accent); }
+.journal-week-wrap .week-day-col.day-off,
+.journal-week-wrap .week-cell.day-off-cell { background: rgba(232, 90, 79, 0.15); }
+.journal-week-wrap .week-cell.break-cell { background: #fef9e7; border-color: #f4d03f; }
+.journal-week-wrap .week-cell.break-cell:hover { background: #fcf3cf; }
+.journal-week-wrap .week-cell:hover { background: var(--cuty-accent-soft); }
+.week-break-sign {
+    display: block;
+    font-size: 0.75rem;
+    color: #7d6608;
+    letter-spacing: 0.05em;
+    opacity: 0.85;
+    font-style: italic;
+}
+.journal-break-item { background: #fef9e7 !important; border: 1px solid #f4d03f !important; }
+.journal-break-zzz { font-style: italic; letter-spacing: 0.08em; }
+.journal-week-nav a:hover { background: var(--cuty-accent-soft); border-color: var(--cuty-accent); }
+@media (max-width: 600px) {
+    .journal-nav { flex-direction: row; flex-wrap: wrap; justify-content: space-between; }
+    .journal-nav h2 { order: -1; width: 100%; text-align: center; margin-bottom: 0; }
+    .journal-nav a:first-of-type { margin-right: auto; }
+    .journal-nav a:last-of-type { margin-left: auto; }
+    .calendar-day { min-height: 48px; padding: 6px; font-size: 0.9rem; }
+    .journal-popup { max-height: 90vh; }
+}
+</style>
+
+<script>
+(function() {
+    var dataEl = document.getElementById('journal-appointments-data');
+    var csrfEl = document.getElementById('journal-csrf');
+    var todayEl = document.getElementById('journal-today');
+    var viewModeEl = document.getElementById('journal-view-mode');
+    var viewMode = viewModeEl ? (JSON.parse(viewModeEl.textContent || '"month"') || 'month') : 'month';
+    var canEditEl = document.getElementById('journal-can-edit');
+    var canEditJournal = canEditEl ? (JSON.parse(canEditEl.textContent || 'false') === true) : false;
+    if (!dataEl || !csrfEl) return;
+    var appointments = JSON.parse(dataEl.textContent || '{}');
+    if (viewMode === 'week') {
+        var weekDataEl = document.getElementById('journal-week-appointments-data');
+        if (weekDataEl) appointments = JSON.parse(weekDataEl.textContent || '{}');
+    }
+    var csrfToken = JSON.parse(csrfEl.textContent || '{}').token || '';
+    var today = todayEl ? JSON.parse(todayEl.textContent || '""') : '';
+    var urlsEl = document.getElementById('journal-urls');
+    var urls = urlsEl ? JSON.parse(urlsEl.textContent || '{}') : {};
+    var daysOffEl = viewMode === 'week' ? document.getElementById('journal-week-days-off') : document.getElementById('journal-days-off');
+    var daysOffSet = {};
+    try { (daysOffEl ? JSON.parse(daysOffEl.textContent || '[]') : []).forEach(function(d) { daysOffSet[d] = true; }); } catch(e) {}
+    var toggleDayOffUrl = (function() { try { return JSON.parse(document.getElementById('journal-toggle-day-off-url').textContent); } catch(e) { return '/cabinet/toggle-day-off/'; } })();
+    var journalReturnUrl = (function() { try { return JSON.parse(document.getElementById('journal-return-url').textContent || '""'); } catch(e) { return ''; } })() || '';
+    function urlComplete(id) { return (urls.complete || '/cabinet/complete-appointment/0/').replace('0', id); }
+    function urlEdit(id) { var u = (urls.edit || '/cabinet/edit-appointment/0/').replace('0', id); if (journalReturnUrl) u += (u.indexOf('?') >= 0 ? '&' : '?') + 'next=' + encodeURIComponent(journalReturnUrl); return u; }
+    function urlDelete(id) { return (urls.delete || '/cabinet/delete-appointment/0/').replace('0', id); }
+    function urlNoShow(id) { return (urls.noShow || '/cabinet/no-show-appointment/0/').replace('0', id); }
+    function urlRemoveBreak(id) { return (urls.removeBreak || '/cabinet/remove-break/0/').replace('0', id); }
+    var breaksByDate = {};
+    try { breaksByDate = JSON.parse(document.getElementById('journal-breaks-data').textContent || '{}'); } catch(e) {}
+    var overlay = document.getElementById('journal-popup-overlay');
+    var titleEl = document.getElementById('journal-popup-title');
+    var contentEl = document.getElementById('journal-popup-content');
+    var dayNames = ['Воскресенье','Понедельник','Вторник','Среда','Четверг','Пятница','Суббота'];
+    var monthNames = ['','января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+    function formatDate(dateStr) {
+        var p = dateStr.split('-');
+        var d = new Date(parseInt(p[0]), parseInt(p[1])-1, parseInt(p[2]));
+        return p[2] + ' ' + monthNames[parseInt(p[1])] + ' ' + p[0];
+    }
+    function openPopup(dateStr) {
+        var apts = appointments[dateStr] || [];
+        var isOff = !!daysOffSet[dateStr];
+        titleEl.textContent = 'Записи на ' + formatDate(dateStr);
+        var html = '';
+        if (apts.length === 0) {
+            html = '<p class="journal-empty">Нет записей на эту дату</p>';
+        } else {
+            apts.forEach(function(a) {
+                var services = (a.services || []).join(', ') || '—';
+                var comment = a.comment ? ' • ' + a.comment : '';
+                var completedClass = (a.status === 'completed') ? ' journal-apt-item-completed' : '';
+                var noShowClass = (a.status === 'no_show') ? ' journal-apt-item-no-show' : '';
+                html += '<div class="journal-apt-item' + completedClass + noShowClass + '">';
+                if (a.status === 'completed') html += '<span class="journal-apt-badge">Выполнено</span>';
+                if (a.status === 'no_show') html += '<span class="journal-apt-badge journal-apt-badge-no-show">Не явился</span>';
+                html += '<span class="journal-apt-time">' + a.time + '</span>';
+                html += '<span class="journal-apt-client">' + a.client_name + ' (' + a.client_phone + ')</span>';
+                html += '<span class="journal-apt-details">' + services + comment + '</span>';
+                if (canEditJournal && a.status !== 'completed' && a.status !== 'no_show' && a.status !== 'cancelled') {
+                    html += '<div class="journal-apt-actions">';
+                    html += '<form method="post" action="' + urlComplete(a.id) + '" style="display:inline;">';
+                    html += '<input type="hidden" name="csrfmiddlewaretoken" value="' + csrfToken + '">';
+                    if (journalReturnUrl) html += '<input type="hidden" name="next" value="' + journalReturnUrl.replace(/"/g, '&quot;') + '">';
+                    html += '<button type="submit" style="background:var(--cuty-success);color:white;border-color:var(--cuty-success);">Выполнено</button></form>';
+                    html += '<form method="post" action="' + urlNoShow(a.id) + '" style="display:inline;">';
+                    html += '<input type="hidden" name="csrfmiddlewaretoken" value="' + csrfToken + '">';
+                    if (journalReturnUrl) html += '<input type="hidden" name="next" value="' + journalReturnUrl.replace(/"/g, '&quot;') + '">';
+                    html += '<button type="submit" style="background:transparent;color:var(--cuty-muted);border-color:var(--cuty-muted);">Не явился</button></form>';
+                    html += '<a href="' + urlEdit(a.id) + '" style="background:var(--cuty-accent-soft);color:var(--accent);border-color:var(--accent);">Изменить</a>';
+                    html += '<form method="post" action="' + urlDelete(a.id) + '" style="display:inline;" onsubmit="return confirm(\'Отменить запись?\');">';
+                    html += '<input type="hidden" name="csrfmiddlewaretoken" value="' + csrfToken + '">';
+                    if (journalReturnUrl) html += '<input type="hidden" name="next" value="' + journalReturnUrl.replace(/"/g, '&quot;') + '">';
+                    html += '<button type="submit" style="background:transparent;color:var(--cuty-error);border-color:var(--cuty-error);">Отменить</button></form>';
+                    html += '</div>';
+                }
+                html += '</div>';
+            });
+        }
+        if (canEditJournal) {
+            html += '<div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--cuty-border);">';
+            var dayBreaks = breaksByDate[dateStr] || [];
+            html += '<div class="journal-breaks-section" style="margin-bottom:16px;">';
+            html += '<strong style="font-size:0.9rem;color:var(--cuty-text);">Перерывы (обед и т.п.)</strong>';
+            if (dayBreaks.length) {
+                html += '<ul style="list-style:none;padding:0;margin:8px 0 0;">';
+                dayBreaks.forEach(function(br) {
+                    html += '<li class="journal-break-item" style="display:flex;align-items:center;gap:8px;margin-bottom:6px;padding:10px 12px;background:#fef9e7;border:1px solid #f4d03f;border-radius:var(--cuty-radius-xs);color:#7d6608;">';
+                    html += '<span class="journal-break-zzz" title="Перерыв" style="font-size:1rem;opacity:0.9;">z z z</span>';
+                    html += '<span style="flex:1;font-weight:500;">' + br.time_from + ' – ' + br.time_to + '</span>';
+                    html += '<form method="post" action="' + urlRemoveBreak(br.id) + '" style="display:inline;">';
+                    html += '<input type="hidden" name="csrfmiddlewaretoken" value="' + csrfToken + '">';
+                    if (journalReturnUrl) html += '<input type="hidden" name="next" value="' + journalReturnUrl.replace(/"/g, '&quot;') + '">';
+                    html += '<button type="submit" style="font-size:0.85rem;padding:4px 10px;background:transparent;color:var(--cuty-muted);border:1px solid var(--cuty-border);border-radius:var(--cuty-radius-xs);cursor:pointer;">Удалить</button></form>';
+                    html += '</li>';
+                });
+                html += '</ul>';
+            } else {
+                html += '<p style="margin:8px 0 0;font-size:0.9rem;color:var(--cuty-muted);">Нет перерывов на эту дату</p>';
+            }
+            html += '<form method="post" action="' + (urls.addBreak || '/cabinet/add-break/') + '" style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-top:10px;">';
+            html += '<input type="hidden" name="csrfmiddlewaretoken" value="' + csrfToken + '">';
+            html += '<input type="hidden" name="date" value="' + dateStr + '">';
+            if (journalReturnUrl) html += '<input type="hidden" name="next" value="' + journalReturnUrl.replace(/"/g, '&quot;') + '">';
+            html += '<label style="display:flex;flex-direction:column;gap:4px;font-size:0.85rem;color:var(--cuty-muted);"><span>С</span><input type="time" name="time_from" required style="padding:8px 12px;border:1px solid var(--cuty-border);border-radius:var(--cuty-radius-xs);"></label>';
+            html += '<label style="display:flex;flex-direction:column;gap:4px;font-size:0.85rem;color:var(--cuty-muted);"><span>До</span><input type="time" name="time_to" required style="padding:8px 12px;border:1px solid var(--cuty-border);border-radius:var(--cuty-radius-xs);"></label>';
+            html += '<button type="submit" style="padding:8px 16px;background:var(--cuty-accent-soft);color:var(--cuty-text);border:1px solid var(--cuty-accent);border-radius:var(--cuty-radius-xs);cursor:pointer;font-weight:500;">Добавить перерыв</button>';
+            html += '</form>';
+            html += '</div>';
+            html += '<button type="button" class="journal-day-off-btn' + (isOff ? ' is-off' : '') + '" data-date="' + dateStr + '">' + (isOff ? 'Убрать выходной' : 'Сделать выходным') + '</button>';
+            // Форма создания новой записи мастером
+            html += '<div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--cuty-border);">';
+            html += '<strong style="font-size:0.9rem;color:var(--cuty-text);display:block;margin-bottom:8px;">Новая запись</strong>';
+            html += '<form method="post" action="' + (urls.addAppointment || '/cabinet/add-appointment/') + '" style="display:flex;flex-direction:column;gap:8px;">';
+            html += '<input type="hidden" name="csrfmiddlewaretoken" value="' + csrfToken + '">';
+            html += '<input type="hidden" name="date" value="' + dateStr + '">';
+            if (journalReturnUrl) html += '<input type="hidden" name="next" value="' + journalReturnUrl.replace(/"/g, '&quot;') + '">';
+            html += '<div style="display:flex;flex-wrap:wrap;gap:8px;">';
+            html += '<label style="flex:0 0 110px;font-size:0.85rem;color:var(--cuty-muted);display:flex;flex-direction:column;gap:4px;"><span>Время</span><input type="time" name="time" required style="padding:8px 10px;border:1px solid var(--cuty-border);border-radius:var(--cuty-radius-xs);"></label>';
+            html += '<label style="flex:1;min-width:140px;font-size:0.85rem;color:var(--cuty-muted);display:flex;flex-direction:column;gap:4px;"><span>Клиент</span><input type="text" name="client_name" required placeholder="Имя" style="padding:8px 10px;border:1px solid var(--cuty-border);border-radius:var(--cuty-radius-xs);"></label>';
+            html += '<label style="flex:1;min-width:160px;font-size:0.85rem;color:var(--cuty-muted);display:flex;flex-direction:column;gap:4px;position:relative;"><span>Телефон</span><input type="text" name="client_phone" required placeholder="+7 (999) 123-45-67" style="padding:8px 10px;border:1px solid var(--cuty-border);border-radius:var(--cuty-radius-xs);"><div class="journal-phone-suggestions" style="position:absolute;left:0;right:0;top:100%;z-index:10;background:var(--cuty-card);border:1px solid var(--cuty-border);border-radius:var(--cuty-radius-xs);margin-top:2px;display:none;max-height:180px;overflow-y:auto;"></div></label>';
+            html += '</div>';
+            html += '<label style="margin-top:4px;font-size:0.85rem;color:var(--cuty-muted);display:flex;flex-direction:column;gap:4px;"><span>Комментарий (необязательно)</span><textarea name="comment" rows="2" style="padding:8px 10px;border:1px solid var(--cuty-border);border-radius:var(--cuty-radius-xs);resize:vertical;"></textarea></label>';
+            html += '<button type="submit" style="margin-top:8px;align-self:flex-start;padding:8px 16px;background:var(--cuty-accent);color:white;border:1px solid var(--cuty-accent);border-radius:var(--cuty-radius-xs);cursor:pointer;font-size:0.9rem;font-weight:500;">Создать запись</button>';
+            html += '</form>';
+            html += '</div>';
+            html += '</div>';
+        }
+        contentEl.innerHTML = html;
+        // Автоподсказки по телефону при создании новой записи
+        if (canEditJournal) {
+            var phoneInput = contentEl.querySelector('input[name="client_phone"]');
+            var nameInput = contentEl.querySelector('input[name="client_name"]');
+            var suggBox = contentEl.querySelector('.journal-phone-suggestions');
+            if (phoneInput && suggBox && urls.searchClients) {
+                var debounceTimer = null;
+                function hideSuggestions() {
+                    suggBox.style.display = 'none';
+                    suggBox.innerHTML = '';
+                }
+                phoneInput.addEventListener('input', function() {
+                    var val = phoneInput.value || '';
+                    if (debounceTimer) clearTimeout(debounceTimer);
+                    debounceTimer = setTimeout(function() {
+                        var digits = (val || '').replace(/\\D/g, '');
+                        if (digits.length < 5) {
+                            hideSuggestions();
+                            return;
+                        }
+                        var url = urls.searchClients + '?q=' + encodeURIComponent(val);
+                        fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                            .then(function(r) { return r.json(); })
+                            .then(function(data) {
+                                var results = (data && data.results) || [];
+                                if (!results.length) {
+                                    hideSuggestions();
+                                    return;
+                                }
+                                var htmlList = '';
+                                results.forEach(function(item) {
+                                    var label = item.phone;
+                                    if (item.name) label += ' — ' + item.name;
+                                    htmlList += '<div class=\"journal-phone-suggestion-item\" data-phone=\"' + (item.phone || '').replace(/\"/g, '&quot;') + '\" data-name=\"' + (item.name || '').replace(/\"/g, '&quot;') + '\" style=\"padding:6px 8px;font-size:0.85rem;cursor:pointer;border-bottom:1px solid var(--cuty-border);\">' + label + '</div>';
+                                });
+                                suggBox.innerHTML = htmlList;
+                                suggBox.style.display = 'block';
+                                Array.prototype.forEach.call(suggBox.querySelectorAll('.journal-phone-suggestion-item'), function(el) {
+                                    el.addEventListener('click', function() {
+                                        var p = this.getAttribute('data-phone') || '';
+                                        var n = this.getAttribute('data-name') || '';
+                                        phoneInput.value = p;
+                                        if (nameInput && !nameInput.value) nameInput.value = n;
+                                        hideSuggestions();
+                                    });
+                                });
+                            })
+                            .catch(function() {
+                                hideSuggestions();
+                            });
+                    }, 250);
+                });
+                // Прячем подсказки при клике вне
+                document.addEventListener('click', function(ev) {
+                    if (!suggBox.contains(ev.target) && ev.target !== phoneInput) {
+                        hideSuggestions();
+                    }
+                });
+            }
+        }
+        if (canEditJournal && contentEl.querySelector('.journal-day-off-btn')) {
+            contentEl.querySelector('.journal-day-off-btn').addEventListener('click', function() {
+            var btn = this;
+            var d = btn.getAttribute('data-date');
+            var fd = new FormData();
+            fd.append('csrfmiddlewaretoken', csrfToken);
+            fd.append('date', d);
+            fetch(toggleDayOffUrl, { method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    daysOffSet[d] = !!data.is_off;
+                    btn.textContent = data.is_off ? 'Убрать выходной' : 'Сделать выходным';
+                    btn.classList.toggle('is-off', !!data.is_off);
+                    var cell = document.querySelector('.calendar-day[data-date="' + d + '"]');
+                    if (cell) cell.classList.toggle('day-off', !!data.is_off);
+                    document.querySelectorAll('.week-cell[data-date="' + d + '"], .week-day-col[data-date="' + d + '"]').forEach(function(c) {
+                        c.classList.toggle('day-off-cell', !!data.is_off);
+                        c.classList.toggle('day-off', !!data.is_off);
+                    });
+                    });
+                });
+        }
+        overlay.classList.add('is-open');
+        overlay.setAttribute('aria-hidden', 'false');
+    }
+    function closePopup() {
+        overlay.classList.remove('is-open');
+        overlay.setAttribute('aria-hidden', 'true');
+    }
+    document.querySelectorAll('.calendar-day:not(.empty)').forEach(function(el) {
+        var d = el.getAttribute('data-date');
+        if (d === today) el.classList.add('today');
+        if (daysOffSet[d]) el.classList.add('day-off');
+        var apts = appointments[d] || [];
+        var hasCompleted = apts.some(function(a) { return a.status === 'completed'; });
+        if (hasCompleted) el.classList.add('day-has-completed');
+        if (apts.length > 0) {
+            var dots = el.querySelector('.day-dots');
+            if (dots) { dots.textContent = '●'; dots.style.display = 'inline'; dots.title = apts.length + ' записей'; }
+        }
+        el.addEventListener('click', function() {
+            if (d) openPopup(d);
+        });
+    });
+    document.querySelectorAll('[data-close-popup]').forEach(function(el) {
+        el.addEventListener('click', closePopup);
+    });
+    overlay.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') closePopup();
+    });
+    if (viewMode === 'week') {
+        document.querySelectorAll('.week-cell, .week-day-col').forEach(function(el) {
+            var d = el.getAttribute('data-date');
+            if (d) el.addEventListener('click', function() { openPopup(d); });
+        });
+    }
+})();
+</script>
+{% endblock %}

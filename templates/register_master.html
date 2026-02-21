@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Регистрация мастера — Ваш Запись</title>
+    {% include "_cuty_styles.html" %}
+    <style>
+        body { padding: 40px 32px; display: flex; flex-direction: column; align-items: center; min-height: 100vh; }
+        .container { max-width: 420px; width: 100%; background: var(--bg-card); padding: 40px; border-radius: var(--radius); border: 1px solid var(--border); box-shadow: 0 4px 24px rgba(74,72,69,0.08); }
+        h1 { font-family: 'Cormorant Garamond', serif; font-size: 1.75rem; font-weight: 600; text-align: center; color: var(--text); margin: 0 0 24px; }
+        .error { color: var(--cuty-error); font-size: 0.9rem; margin-bottom: 8px; }
+        .errorlist { list-style: none; padding: 0; margin: 0 0 12px; color: var(--cuty-error); font-size: 0.9rem; }
+        label { display: block; margin: 16px 0 8px; font-size: 0.9rem; color: var(--text-muted); font-weight: 500; }
+        input { width: 100%; padding: 14px 18px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 1rem; background: var(--bg); color: var(--text); }
+        input:focus { outline: none; border-color: var(--accent); }
+        button { width: 100%; padding: 16px; background: var(--accent); color: white; border: none; border-radius: var(--radius-sm); font-size: 1rem; font-weight: 500; cursor: pointer; margin-top: 24px; }
+        button:hover { background: var(--cuty-accent-hover); }
+        .links { text-align: center; margin-top: 24px; font-size: 0.9rem; color: var(--text-muted); }
+        .links a { color: var(--accent); text-decoration: none; }
+    </style>
+</head>
+<body>
+    {% include "_blob_background.html" %}
+    {% include "_header.html" %}
+    <div class="container" style="margin-top: 24px;">
+        <h1>Я мастер</h1>
+        <form method="post">
+            {% csrf_token %}
+            {% if form.non_field_errors %}<ul class="errorlist">{% for e in form.non_field_errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+            <label for="id_name">Имя *</label>
+            <input type="text" name="name" id="id_name" value="{{ form.name.value|default:'' }}" required placeholder="Как к вам обращаться">
+            {% if form.name.errors %}<ul class="errorlist">{% for e in form.name.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+            <label for="id_email">Email *</label>
+            <input type="email" name="email" id="id_email" value="{{ form.email.value|default:'' }}" required placeholder="email@example.com">
+            {% if form.email.errors %}<ul class="errorlist">{% for e in form.email.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+            <label for="id_phone">Телефон</label>
+            <input type="tel" name="phone" id="id_phone" value="{{ form.phone.value|default:'' }}" placeholder="+7 (999) 123-45-67">
+            <label for="id_slug">Ссылка на профиль</label>
+            <input type="text" name="slug" id="id_slug" value="{{ form.slug.value|default:'' }}" placeholder="anna-manikur">
+            {% if form.slug.errors %}<ul class="errorlist">{% for e in form.slug.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+            <label for="id_specialty">Специализация</label>
+            <input type="text" name="specialty" id="id_specialty" value="{{ form.specialty.value|default:'' }}" placeholder="Маникюр, наращивание...">
+            <label for="id_password">Пароль *</label>
+            <input type="password" name="password" id="id_password" required minlength="8" placeholder="Минимум 8 символов">
+            <label for="id_password_confirm">Повторите пароль *</label>
+            <input type="password" name="password_confirm" id="id_password_confirm" required placeholder="Повторите пароль">
+            {% if form.password_confirm.errors %}<ul class="errorlist">{% for e in form.password_confirm.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+            <button type="submit">Зарегистрироваться</button>
+        </form>
+        <p class="links">Уже есть аккаунт? <a href="{% url 'master_login' %}">Войти</a></p>
+    </div>
+</body>
+</html>
