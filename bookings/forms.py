@@ -1,7 +1,10 @@
 from django import forms
 from django.contrib.auth.models import User
 from django.contrib.auth.forms import AuthenticationForm
-from .models import Appointment, Master, MasterWork, Service, Salon, UserProfile
+from accounts.models import UserProfile
+from salons.models import Master, MasterWork, Salon, SalonSphere, SalonSpecialization
+from services.models import Service
+from appointments.models import Appointment
 from .utils import validate_phone
 
 

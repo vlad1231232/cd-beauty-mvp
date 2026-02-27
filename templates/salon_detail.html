@@ -143,6 +143,7 @@
             overflow: hidden;
             background: var(--cuty-bg);
         }
+        .gallery-thumbs .thumb[data-salon-photo-url] { cursor: pointer; }
         .gallery-thumbs .thumb img { width: 100%; height: 100%; object-fit: cover; }
         .gallery-thumbs .thumb .no-photo {
             width: 100%;
@@ -237,52 +238,21 @@
             position: relative;
         }
         .salon-services-arrow {
-            flex-shrink: 0;
-            width: 44px;
-            height: 44px;
-            border-radius: 50%;
-            border: 1px solid var(--cuty-border);
-            background: var(--cuty-card);
-            color: var(--cuty-text);
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 1.2rem;
-            transition: border-color 0.2s, background 0.2s;
-        }
-        .salon-services-arrow:hover {
-            border-color: var(--cuty-accent);
-            background: var(--cuty-accent-soft);
-        }
-        .salon-services-arrow:disabled {
-            opacity: 0.4;
-            cursor: not-allowed;
-        }
-        .salon-services-arrow:disabled:hover {
-            border-color: var(--cuty-border);
-            background: var(--cuty-card);
+            display: none;
         }
         .salon-services-track-wrap {
             flex: 1;
             min-width: 0;
-            overflow: hidden;
+            overflow: visible;
         }
         .salon-services-track {
-            display: flex;
-            gap: 16px;
-            overflow-x: auto;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+            gap: 20px;
             padding: 8px 0 16px;
-            scroll-snap-type: x mandatory;
-            -webkit-overflow-scrolling: touch;
-            scroll-behavior: smooth;
+            overflow: visible;
         }
-        .salon-services-track::-webkit-scrollbar { height: 8px; }
-        .salon-services-track::-webkit-scrollbar-track { background: var(--cuty-bg); border-radius: 4px; }
-        .salon-services-track::-webkit-scrollbar-thumb { background: var(--cuty-border); border-radius: 4px; }
         .salon-service-card {
-            flex: 0 0 260px;
-            scroll-snap-align: start;
             background: var(--cuty-card);
             border: 1px solid var(--cuty-border);
             border-radius: var(--cuty-radius);
@@ -326,20 +296,10 @@
         .salon-service-card-price { font-size: 0.95rem; color: var(--cuty-accent); font-weight: 500; }
         .salon-service-card-duration { font-size: 0.85rem; color: var(--cuty-muted); margin-top: 2px; }
         @media (max-width: 768px) {
-            .salon-services-carousel {
-                gap: 6px;
-                max-width: 100%;
+            .salon-services-track {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 10px;
             }
-            .salon-services-arrow {
-                width: 36px;
-                height: 36px;
-                font-size: 1rem;
-            }
-            .salon-services-track .salon-service-card {
-                flex: 0 0 100%;
-                min-width: 0;
-            }
-            .salon-services-track { gap: 12px; }
         }
         .master-works-grid {
             display: grid;
@@ -567,21 +527,23 @@
 
             <div class="salon-gallery">
                 <div class="gallery-main">
-                    {% if salon.image %}
-                    <img src="{{ salon.image.url }}" alt="{{ salon.name }}">
+                    {% if salon_photos %}
+                    <img id="salon-gallery-main-img" src="{{ salon_photos.0.image.url }}" alt="{{ salon.name }}">
+                    {% elif salon.image %}
+                    <img id="salon-gallery-main-img" src="{{ salon.image.url }}" alt="{{ salon.name }}">
                     {% else %}
                     <span class="no-photo">💇</span>
                     {% endif %}
                 </div>
-                <div class="gallery-thumbs">
-                    {% if salon.image %}
-                    <div class="thumb"><img src="{{ salon.image.url }}" alt=""></div>
-                    <div class="thumb"><span class="no-photo">✨</span></div>
-                    <div class="thumb"><span class="no-photo">✨</span></div>
+                <div class="gallery-thumbs" id="salon-gallery-thumbs">
+                    {% if salon_photos %}
+                    {% for photo in salon_photos %}
+                    <div class="thumb" data-salon-photo-url="{{ photo.image.url }}"><img src="{{ photo.image.url }}" alt=""></div>
+                    {% endfor %}
+                    {% elif salon.image %}
+                    <div class="thumb" data-salon-photo-url="{{ salon.image.url }}"><img src="{{ salon.image.url }}" alt=""></div>
                     {% else %}
-                    <div class="thumb"><span class="no-photo">✨</span></div>
-                    <div class="thumb"><span class="no-photo">✨</span></div>
-                    <div class="thumb"><span class="no-photo">✨</span></div>
+                    <div class="thumb thumb-placeholder"><span class="no-photo">✨</span></div>
                     {% endif %}
                 </div>
             </div>
@@ -782,6 +744,16 @@
                     var open = worksList.hidden;
                     worksList.hidden = !open;
                     worksBtn.setAttribute('aria-expanded', open);
+                });
+            }
+            var galleryMain = document.getElementById('salon-gallery-main-img');
+            var galleryThumbs = document.getElementById('salon-gallery-thumbs');
+            if (galleryMain && galleryThumbs) {
+                galleryThumbs.querySelectorAll('.thumb[data-salon-photo-url]').forEach(function(thumb) {
+                    thumb.addEventListener('click', function() {
+                        var url = thumb.getAttribute('data-salon-photo-url');
+                        if (url) galleryMain.src = url;
+                    });
                 });
             }
 

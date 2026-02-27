@@ -62,6 +62,14 @@
         <section class="cabinet-section cabinet-clients" style="margin-top: 24px;">
             <h2 style="font-size: 1.25rem; margin: 0 0 16px; color: var(--text);">Мои клиенты</h2>
             <p style="font-size: 0.9rem; color: var(--text-muted); margin: 0 0 16px;">По последнему визиту: постоянные (до 60 дней), спящие (60–180 дней), пропали (более 180 дней).</p>
+            <form method="get" action="{% url 'cabinet' %}" style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 16px;">
+                <label for="client-phone-end" style="font-size: 0.9rem; color: var(--text-muted);">Поиск по последним цифрам номера:</label>
+                <input type="text" id="client-phone-end" name="phone_end" value="{{ client_search_phone_end|default:'' }}" placeholder="например 1260" maxlength="10" inputmode="numeric" pattern="[0-9]*" style="width: 140px; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 1rem;">
+                <button type="submit" class="cuty-btn" style="padding: 10px 18px;">Искать</button>
+                {% if client_search_phone_end %}
+                <a href="{% url 'cabinet' %}" style="font-size: 0.9rem; color: var(--text-muted);">Сбросить</a>
+                {% endif %}
+            </form>
             <div class="client-tabs" style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px;">
                 <button type="button" class="client-tab cuty-btn" data-tab="permanent" style="padding: 8px 16px;">Постоянные ({{ clients_permanent|length }})</button>
                 <button type="button" class="client-tab cuty-btn" data-tab="sleeping" style="padding: 8px 16px; background: var(--cuty-bg); color: var(--text); border: 1px solid var(--border);">Спящие ({{ clients_sleeping|length }})</button>

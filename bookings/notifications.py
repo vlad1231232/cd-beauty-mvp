@@ -99,7 +99,7 @@ def notify_appointment_created(appointment):
     # Мастеру — Telegram (если привязан аккаунт)
     if master.user:
         try:
-            from .models import UserProfile
+            from accounts.models import UserProfile
             profile = UserProfile.objects.filter(user=master.user).first()
             if profile and profile.telegram_id:
                 msg = (
@@ -156,7 +156,7 @@ def notify_appointment_cancelled(appointment, cancelled_by_client=True):
 
         if master.user:
             try:
-                from .models import UserProfile
+                from accounts.models import UserProfile
                 profile = UserProfile.objects.filter(user=master.user).first()
                 if profile and profile.telegram_id:
                     msg = (

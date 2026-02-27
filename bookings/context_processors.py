@@ -2,7 +2,9 @@ def pending_review(request):
     """Первая выполненная запись без отзыва — для всплывающего окна (только для посетителей, не для мастеров)"""
     pending = None
     if request.user.is_authenticated:
-        from .models import Appointment, Master, Review
+        from salons.models import Master
+        from appointments.models import Appointment
+        from reviews.models import Review
         if Master.objects.filter(user=request.user).exists():
             return {'pending_review_appointment': None}
         apt = Appointment.objects.filter(

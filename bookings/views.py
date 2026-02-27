@@ -5,6 +5,7 @@ from django.contrib.auth import login, logout
 from django.contrib.auth.views import LoginView
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.cache import cache_page
 from django.urls import reverse_lazy
 from django.conf import settings as django_settings
 from django.contrib.auth import get_user_model
@@ -14,12 +15,20 @@ import hmac
 import json
 from datetime import datetime, date, timedelta, time
 
-from django.db.models import Count, Q
+from django.db.models import Count, Q, Prefetch
+from django.db.utils import OperationalError
 import json
 from django.db.models.functions import ExtractIsoWeekDay, ExtractHour
 from django.utils import timezone
 
-from .models import Appointment, Master, MasterBreak, MasterDayOff, MasterWork, Review, SalonBlacklist, Service, Salon, SalonSphere, SalonSpecialization, UserProfile
+from accounts.models import UserProfile
+from salons.models import (
+    Master, MasterBreak, MasterDayOff, MasterWork, Salon, SalonBlacklist,
+    SalonPhoto, SalonSphere, SalonSpecialization,
+)
+from services.models import Service
+from appointments.models import Appointment
+from reviews.models import Review
 from .forms import CreateSalonBusinessForm, MasterRegistrationForm, AddMasterToSalonForm, MasterServiceForm, MasterWorkForm, AppointmentEditForm, MasterWorkingHoursForm
 from .utils import (
     check_slot_available,
@@ -29,15 +38,20 @@ from .utils import (
     is_past_slot,
     is_salon_owner,
     normalize_phone,
+    safe_journal_redirect,
     validate_phone,
 )
 from urllib.parse import urlencode
 from . import notifications
 
+# Кеш страниц: 5 минут (список салонов, главная, карточка салона)
+CACHE_PAGE_TIMEOUT = 300
 
+
+@cache_page(CACHE_PAGE_TIMEOUT)
 def home(request):
     """Главная — список салонов"""
-    salons = Salon.objects.all().order_by('name')
+    salons = Salon.objects.prefetch_related('photos').all().order_by('name')
     search_q = request.GET.get('q', '').strip()
     if search_q:
         q = Q(name__icontains=search_q) | Q(description__icontains=search_q) | Q(masters__name__icontains=search_q) | Q(services__name__icontains=search_q)
@@ -75,9 +89,10 @@ def home(request):
     })
 
 
+@cache_page(CACHE_PAGE_TIMEOUT)
 def salon_list_page(request):
     """Страница «Все салоны» — только список салонов с поиском и картой."""
-    salons = Salon.objects.all().order_by('name')
+    salons = Salon.objects.prefetch_related('photos').all().order_by('name')
     search_q = request.GET.get('q', '').strip()
     if search_q:
         q = Q(name__icontains=search_q) | Q(description__icontains=search_q) | Q(masters__name__icontains=search_q) | Q(services__name__icontains=search_q)
@@ -98,57 +113,7 @@ def salon_list_page(request):
     })
 
 
-def book_online_start(request):
-    """
-    Старт брони из большого блока «Онлайн-запись» на главной.
-    Перенаправляет на страницу записи к подходящему мастеру.
-    """
-    service_id = request.GET.get('service_id', '').strip()
-    if not service_id:
-        messages.error(request, 'Сначала выберите услугу')
-        return redirect('home')
-    try:
-        sid = int(service_id)
-    except ValueError:
-        messages.error(request, 'Неверная услуга')
-        return redirect('home')
-    service = get_object_or_404(Service, id=sid, salon__isnull=False)
-    # Если мастер выбран явно — используем его
-    master_id = request.GET.get('master_id', '').strip()
-    master = None
-    if master_id:
-        try:
-            mid = int(master_id)
-            master = Master.objects.filter(id=mid, salon=service.salon).first()
-        except ValueError:
-            master = None
-    # Иначе ищем любого мастера, оказывающего эту услугу в салоне
-    if not master:
-        master = Master.objects.filter(services=service, salon=service.salon).first()
-    if not master:
-        master = Master.objects.filter(salon=service.salon).first()
-    if not master:
-        messages.error(request, 'Для этой услуги пока нет доступных мастеров')
-        return redirect('home')
-    # Если у мастера явно указаны услуги, проверяем, что эта услуга среди них
-    if master.services.exists() and not master.services.filter(id=service.id).exists():
-        messages.error(request, 'Этот мастер не оказывает выбранную услугу')
-        return redirect('home')
-    from django.urls import reverse
-    url = reverse('book', args=[master.id])
-    # Пробрасываем выбранные дату и время, если они есть
-    params = {}
-    date_str = request.GET.get('date', '').strip()
-    time_str = request.GET.get('time', '').strip()
-    if date_str:
-        params['date'] = date_str
-    if time_str:
-        params['time'] = time_str
-    if params:
-        url = f"{url}?{urlencode(params)}"
-    return redirect(url)
-
-
+@cache_page(CACHE_PAGE_TIMEOUT)
 def salon_detail(request, slug):
     """Страница салона — мастера, услуги, отзывы"""
     salon = get_object_or_404(Salon, slug=slug)
@@ -171,6 +136,10 @@ def salon_detail(request, slug):
     review_avg = round(float(review_agg['avg'] or 0), 1)
     review_total_count = review_agg['cnt'] or 0
     master_works = MasterWork.objects.filter(master__salon=salon).select_related('master').order_by('master__name', 'order', 'id')
+    try:
+        salon_photos = list(SalonPhoto.objects.filter(salon=salon).order_by('order', 'id')[:4])
+    except OperationalError:
+        salon_photos = []
     return render(request, 'salon_detail.html', {
         'salon': salon,
         'masters': masters,
@@ -181,102 +150,7 @@ def salon_detail(request, slug):
         'salon_phone': salon_phone,
         'salon_telegram_url': salon_telegram_url,
         'master_works': master_works,
-    })
-
-
-@require_http_methods(["GET", "POST"])
-def book(request, master_id):
-    """Запись к мастеру"""
-    if not request.user.is_authenticated:
-        messages.error(request, 'Для записи необходимо войти или зарегистрироваться.')
-        from django.urls import reverse
-        login_url = reverse('master_login')
-        return redirect(f'{login_url}?next={request.get_full_path()}')
-    master = get_object_or_404(Master, id=master_id)
-    services = master.services.all() if master.services.exists() else Service.objects.filter(masters=master)
-    if not services.exists() and master.salon:
-        services = Service.objects.filter(salon=master.salon)
-    today = date.today().isoformat()
-    error = None
-    if request.method == 'POST':
-        name = request.POST.get('name', '').strip()
-        phone = request.POST.get('phone', '').strip()
-        date_str = request.POST.get('date', '')
-        time_str = request.POST.get('time', '')
-        comment = request.POST.get('comment', '').strip()
-        service_ids = request.POST.getlist('services')
-        if not all([name, phone, date_str, time_str]):
-            error = 'Заполните все обязательные поля'
-        else:
-            ok_phone, err_phone = validate_phone(phone, required=True)
-            if not ok_phone:
-                error = err_phone
-            elif master.salon and SalonBlacklist.objects.filter(salon=master.salon, phone_normalized=normalize_phone(phone)).exists():
-                error = 'Запись с этого номера недоступна'
-            else:
-                try:
-                    date_obj = datetime.strptime(date_str, '%Y-%m-%d').date()
-                    time_obj = datetime.strptime(time_str, '%H:%M').time()
-                    if is_past_slot(date_obj, time_obj):
-                        error = 'Нельзя записаться на прошедшее время'
-                    else:
-                        duration = 60
-                        if service_ids:
-                            svc_qs = Service.objects.filter(id__in=service_ids)
-                            duration = sum(s.duration_minutes for s in svc_qs) or 60
-                        ok, msg = check_slot_available(master, date_obj, time_obj, duration)
-                        if not ok:
-                            error = msg
-                        else:
-                            pretty_phone = format_phone_pretty(phone)
-                            apt = Appointment.objects.create(
-                                master=master,
-                                client_name=name,
-                                client_phone=pretty_phone,
-                                date=date_obj,
-                                time=time_obj,
-                                comment=comment,
-                                user=request.user if request.user.is_authenticated else None,
-                            )
-                            if service_ids:
-                                svc = Service.objects.filter(id__in=service_ids)
-                                apt.services.set(svc)
-                                apt.total_price = sum(s.price for s in svc)
-                                apt.save()
-                            notifications.notify_appointment_created(apt)
-                            messages.success(request, 'Запись успешно создана!')
-                            return redirect('home')
-                except (ValueError, TypeError):
-                    error = 'Неверный формат даты или времени'
-                except Exception as e:
-                    error = str(e)
-    preset_name = ''
-    preset_phone = ''
-    if request.user.is_authenticated:
-        preset_name = request.user.get_full_name() or request.user.email or ''
-        profile = UserProfile.objects.filter(user=request.user).first()
-        preset_phone = (profile.phone or '') if profile else ''
-    # Предзаполненные дата/время из GET (поддерживаем оба формата даты)
-    raw_date = request.GET.get('date', '').strip()
-    preset_date = ''
-    if raw_date:
-        for fmt in ('%Y-%m-%d', '%d.%m.%Y'):
-            try:
-                preset_date = datetime.strptime(raw_date, fmt).date().isoformat()
-                break
-            except (TypeError, ValueError):
-                continue
-    preset_time = request.GET.get('time', '').strip()
-
-    return render(request, 'book.html', {
-        'master': master,
-        'services': services,
-        'error': error,
-        'preset_name': preset_name,
-        'preset_phone': preset_phone,
-        'preset_date': preset_date,
-        'preset_time': preset_time,
-        'today': today,
+        'salon_photos': salon_photos,
     })
 
 
@@ -471,6 +345,17 @@ def master_cabinet(request):
         return redirect('register_master')
     salon = master.salon
     client_segments = get_master_client_segments(master) if master else {'permanent': [], 'sleeping': [], 'lost': []}
+    # Поиск по последним цифрам номера (4 и более)
+    phone_end = ''.join(c for c in (request.GET.get('phone_end') or '').strip() if c.isdigit())
+    if phone_end:
+        def matches_end(c):
+            norm = normalize_phone(c.get('client_phone') or '')
+            return norm.endswith(phone_end) if norm else False
+        client_segments = {
+            'permanent': [c for c in client_segments['permanent'] if matches_end(c)],
+            'sleeping': [c for c in client_segments['sleeping'] if matches_end(c)],
+            'lost': [c for c in client_segments['lost'] if matches_end(c)],
+        }
     blacklist = list(SalonBlacklist.objects.filter(salon=salon).order_by('-created_at')) if salon else []
     return render(request, 'cabinet.html', {
         'master': master,
@@ -479,6 +364,7 @@ def master_cabinet(request):
         'clients_sleeping': client_segments['sleeping'],
         'clients_lost': client_segments['lost'],
         'blacklist': blacklist,
+        'client_search_phone_end': phone_end,
     })
 
 
@@ -486,24 +372,6 @@ def user_cabinet(request):
     """Личный кабинет клиента"""
     appointments = Appointment.objects.filter(user=request.user).select_related('master').order_by('-date', '-time')
     return render(request, 'user_cabinet.html', {'appointments': appointments, 'today': timezone.now().date()})
-
-
-@require_POST
-def user_cancel_appointment(request, appointment_id):
-    """Клиент отменяет свою запись (только будущие, не выполненные/не отменённые)."""
-    apt = get_object_or_404(Appointment, id=appointment_id, user=request.user)
-    if apt.status in ('completed', 'cancelled'):
-        messages.warning(request, 'Эту запись нельзя отменить.')
-        return redirect('cabinet')
-    today = timezone.now().date()
-    if apt.date < today:
-        messages.warning(request, 'Нельзя отменить прошедшую запись.')
-        return redirect('cabinet')
-    apt.status = 'cancelled'
-    apt.save()
-    notifications.notify_appointment_cancelled(apt, cancelled_by_client=True)
-    messages.success(request, 'Запись отменена.')
-    return redirect('cabinet')
 
 
 @require_http_methods(["GET", "POST"])
@@ -658,107 +526,6 @@ def create_salon_step_business(request):
     })
 
 
-@require_POST
-@csrf_exempt
-def create_appointment(request):
-    """API: создание записи (для AJAX)"""
-    if not request.user.is_authenticated:
-        return JsonResponse({'error': 'Только авторизованные пользователи могут создавать записи'}, status=401)
-    try:
-        data = json.loads(request.body)
-        master_id = data.get('master_id')
-        if not master_id:
-            return JsonResponse({'error': 'Не указан мастер'}, status=400)
-        master = Master.objects.get(id=master_id)
-        date_str = data.get('date')
-        time_str = data.get('time')
-        client_name = data.get('name')
-        client_phone = data.get('phone')
-        services_ids = data.get('services', [])
-        comment = data.get('comment', '')
-        if not all([date_str, time_str, client_name, client_phone]):
-            return JsonResponse({'error': 'Заполните все обязательные поля'}, status=400)
-        ok_phone, err_phone = validate_phone(client_phone, required=True)
-        if not ok_phone:
-            return JsonResponse({'error': err_phone}, status=400)
-        if master.salon and SalonBlacklist.objects.filter(
-            salon=master.salon,
-            phone_normalized=normalize_phone(client_phone),
-        ).exists():
-            return JsonResponse({'error': 'Запись с этого номера недоступна'}, status=400)
-        date_obj = datetime.strptime(date_str, '%Y-%m-%d').date()
-        time_obj = datetime.strptime(time_str, '%H:%M').time()
-        if is_past_slot(date_obj, time_obj):
-            return JsonResponse({'error': 'Нельзя записаться на прошедшее время'}, status=400)
-        duration = 60
-        if services_ids:
-            svc_qs = Service.objects.filter(id__in=services_ids)
-            duration = sum(s.duration_minutes for s in svc_qs) or 60
-        ok, msg = check_slot_available(master, date_obj, time_obj, duration)
-        if not ok:
-            return JsonResponse({'error': msg}, status=400)
-        pretty_phone = format_phone_pretty(client_phone)
-        apt = Appointment.objects.create(
-            master=master,
-            client_name=client_name,
-            client_phone=pretty_phone,
-            date=date_obj,
-            time=time_obj,
-            comment=comment,
-            user=request.user if request.user.is_authenticated else None,
-        )
-        if services_ids:
-            svc = Service.objects.filter(id__in=services_ids)
-            apt.services.set(svc)
-            apt.total_price = sum(s.price for s in svc)
-            apt.save()
-        notifications.notify_appointment_created(apt)
-        return JsonResponse({'success': True, 'appointment_id': apt.id, 'message': 'Запись успешно создана'})
-    except Master.DoesNotExist:
-        return JsonResponse({'error': 'Мастер не найден'}, status=404)
-    except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
-
-
-def api_master_slots(request, master_id):
-    """API: свободные и занятые слоты времени мастера на дату (для модалки записи)."""
-    if request.method != 'GET':
-        return JsonResponse({'error': 'Метод не поддерживается'}, status=405)
-    master = get_object_or_404(Master, id=master_id)
-    date_str = request.GET.get('date', '').strip()
-    if not date_str:
-        return JsonResponse({'error': 'Укажите дату (date=YYYY-MM-DD)'}, status=400)
-    try:
-        slot_date = datetime.strptime(date_str, '%Y-%m-%d').date()
-    except ValueError:
-        return JsonResponse({'error': 'Неверный формат даты'}, status=400)
-    # Длительность брони в минутах: из GET duration или по выбранным услугам (service_ids через запятую)
-    booking_duration = 60
-    duration_param = request.GET.get('duration', '').strip()
-    if duration_param.isdigit():
-        booking_duration = max(15, min(480, int(duration_param)))
-    else:
-        service_ids_param = request.GET.get('service_ids', '').strip()
-        if service_ids_param:
-            try:
-                ids = [int(x) for x in service_ids_param.split(',') if x.strip().isdigit()]
-                if ids:
-                    svc_qs = Service.objects.filter(id__in=ids, masters=master)
-                    total = sum(s.duration_minutes for s in svc_qs)
-                    if total:
-                        booking_duration = max(15, min(480, total))
-            except (ValueError, TypeError):
-                pass
-    slots = get_slots_with_availability(
-        master, slot_date, step_minutes=30, booking_duration_minutes=booking_duration
-    )
-    return JsonResponse({
-        'work_from': master.work_from.strftime('%H:%M'),
-        'work_to': master.work_to.strftime('%H:%M'),
-        'slots': slots,
-    })
-
-
 # --- Messages ---
 def _get_master(request):
     """Получить мастера текущего пользователя"""
@@ -795,307 +562,7 @@ def cabinet_edit_master_services(request, master_id):
     })
 
 
-# --- Cabinet Journal ---
-def _time_slots(work_from, work_to, step_minutes=30):
-    """Список слотов времени с шагом 30 минут от work_from до work_to (не включая)."""
-    slots = []
-    dt = datetime.combine(date.today(), work_from)
-    end_dt = datetime.combine(date.today(), work_to)
-    while dt < end_dt:
-        slots.append(dt.time().strftime('%H:%M'))
-        dt += timedelta(minutes=step_minutes)
-    return slots
-
-
-@require_http_methods(["GET", "POST"])
-def cabinet_journal(request):
-    """Журнал записей — календарь по выбранному мастеру (месяц/неделя), рабочие часы, выходные"""
-    my_master = _get_master(request)
-    if not my_master:
-        return redirect('register_master')
-    if not my_master.salon:
-        return redirect('cabinet')
-    salon_masters = list(Master.objects.filter(salon=my_master.salon).order_by('name'))
-    master_id_param = request.GET.get('master_id', '').strip()
-    master = my_master
-    if master_id_param:
-        try:
-            mid = int(master_id_param)
-            for m in salon_masters:
-                if m.id == mid:
-                    master = m
-                    break
-        except ValueError:
-            pass
-    can_edit_hours = (master.id == my_master.id)
-
-    import calendar
-    import json
-    today = date.today()
-    view_mode = request.GET.get('view', 'month').strip().lower()
-    if view_mode not in ('month', 'week'):
-        view_mode = 'month'
-
-    # Недельный вид: week_start = понедельник выбранной недели
-    week_start = today
-    if view_mode == 'week':
-        week_param = request.GET.get('week', '').strip()
-        if week_param:
-            try:
-                from datetime import datetime as dt_parse
-                week_start = dt_parse.strptime(week_param, '%Y-%m-%d').date()
-            except ValueError:
-                pass
-        # Понедельник недели
-        week_start = week_start - timedelta(days=week_start.weekday())
-        week_dates = [week_start + timedelta(days=i) for i in range(7)]
-        weekday_names = ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье']
-        month_names_short = ['', 'Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн', 'Июл', 'Авг', 'Сен', 'Окт', 'Ноя', 'Дек']
-        week_dates_data = []
-        for i, d in enumerate(week_dates):
-            week_dates_data.append({
-                'date_str': d.isoformat(),
-                'day_num': d.day,
-                'weekday_name': weekday_names[i],
-                'month_name': month_names_short[d.month],
-            })
-        time_slots = _time_slots(master.work_from, master.work_to)
-        week_end = week_dates[-1]
-        week_label = '%d - %d %s' % (week_start.day, week_end.day, month_names_short[week_start.month])
-        if week_start.month != week_end.month:
-            week_label = '%d %s - %d %s' % (week_start.day, month_names_short[week_start.month], week_end.day, month_names_short[week_end.month])
-        date_range = (week_start, week_end)
-        apts_week = Appointment.objects.filter(
-            master=master,
-            date__gte=week_start,
-            date__lte=week_end,
-        ).exclude(status='cancelled').order_by('date', 'time')
-        appointments_week = []
-        week_appointments_by_date = {}
-        for a in apts_week:
-            date_str = a.date.isoformat()
-            apt_dict = {
-                'id': a.id,
-                'date_str': date_str,
-                'time_str': a.time.strftime('%H:%M'),
-                'client_name': a.client_name,
-                'client_phone': a.client_phone,
-                'services': list(a.services.values_list('name', flat=True)),
-                'comment': a.comment or '',
-                'status': a.status,
-            }
-            appointments_week.append(apt_dict)
-            if date_str not in week_appointments_by_date:
-                week_appointments_by_date[date_str] = []
-            week_appointments_by_date[date_str].append({
-                'id': a.id, 'time': apt_dict['time_str'], 'client_name': a.client_name,
-                'client_phone': a.client_phone, 'services': apt_dict['services'],
-                'comment': apt_dict['comment'], 'status': a.status,
-            })
-        days_off_week = set(
-            MasterDayOff.objects.filter(
-                master=master,
-                date__gte=week_start,
-                date__lte=week_end,
-            ).values_list('date', flat=True)
-        )
-        days_off_week = set(d.isoformat() for d in days_off_week)
-        prev_week = week_start - timedelta(days=7)
-        next_week = week_start + timedelta(days=7)
-
-    year = int(request.GET.get('year', request.POST.get('year', today.year)))
-    month = int(request.GET.get('month', request.POST.get('month', today.month)))
-    month = max(1, min(12, month))
-    year = max(2020, min(2100, year))
-    if request.method == 'POST' and request.POST.get('form_type') == 'working_hours':
-        if can_edit_hours:
-            form = MasterWorkingHoursForm(request.POST)
-            if form.is_valid():
-                master.work_from = form.cleaned_data['work_from']
-                master.work_to = form.cleaned_data['work_to']
-                master.save()
-                messages.success(request, 'Расписание обновлено')
-        from django.urls import reverse
-        url = reverse('cabinet_journal')
-        params = []
-        if master.id != my_master.id:
-            params.append('master_id=%s' % master.id)
-        if view_mode == 'week':
-            params.append('view=week')
-            params.append('week=%s' % week_start.isoformat())
-        else:
-            if (year, month) != (today.year, today.month):
-                params.append('year=%s&month=%s' % (year, month))
-        if params:
-            url += '?' + '&'.join(params)
-        return redirect(url)
-    cal = calendar.monthcalendar(year, month)
-    month_names = ['', 'Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь']
-    apts = Appointment.objects.filter(master=master).exclude(status='cancelled').order_by('date', 'time')
-    by_date = {}
-    for a in apts:
-        key = a.date.isoformat()
-        if key not in by_date:
-            by_date[key] = []
-        by_date[key].append({
-            'id': a.id, 'time': a.time.strftime('%H:%M'), 'client_name': a.client_name,
-            'client_phone': a.client_phone, 'services': list(a.services.values_list('name', flat=True)),
-            'comment': a.comment or '', 'status': a.status,
-        })
-    days_off = set(
-        MasterDayOff.objects.filter(master=master, date__year=year, date__month=month).values_list('date', flat=True)
-    )
-    days_off_json = json.dumps([d.isoformat() for d in days_off])
-    # Перерывы мастера по датам (обед и т.п.) для отображения в попапе
-    date_from = date(year, month, 1)
-    date_to = date(year, month, calendar.monthrange(year, month)[1])
-    breaks_qs = MasterBreak.objects.filter(master=master, date__gte=date_from, date__lte=date_to).order_by('date', 'time_from')
-    breaks_by_date = {}
-    for br in breaks_qs:
-        key = br.date.isoformat()
-        if key not in breaks_by_date:
-            breaks_by_date[key] = []
-        breaks_by_date[key].append({
-            'id': br.id,
-            'time_from': br.time_from.strftime('%H:%M'),
-            'time_to': br.time_to.strftime('%H:%M'),
-        })
-    breaks_by_date_json = json.dumps(breaks_by_date)
-    prev_month = month - 1 if month > 1 else 12
-    prev_year = year if month > 1 else year - 1
-    next_month = month + 1 if month < 12 else 1
-    next_year = year if month < 12 else year + 1
-    work_form = MasterWorkingHoursForm(initial={'work_from': master.work_from, 'work_to': master.work_to})
-
-    from django.urls import reverse
-    journal_return_params = []
-    if master.id != my_master.id:
-        journal_return_params.append('master_id=%s' % master.id)
-    if view_mode == 'week':
-        journal_return_params.append('view=week')
-        journal_return_params.append('week=%s' % week_start.isoformat())
-    else:
-        if (year, month) != (today.year, today.month):
-            journal_return_params.append('year=%s' % year)
-            journal_return_params.append('month=%s' % month)
-    journal_return_url = reverse('cabinet_journal')
-    if journal_return_params:
-        journal_return_url += '?' + '&'.join(journal_return_params)
-
-    context = {
-        'master': master,
-        'salon_masters': salon_masters,
-        'can_edit_hours': can_edit_hours,
-        'current_master_id': master.id,
-        'calendar': cal,
-        'year': year,
-        'month': month,
-        'month_name': month_names[month],
-        'appointments_by_date': by_date,
-        'appointments_json': json.dumps(by_date),
-        'days_off': days_off,
-        'days_off_json': days_off_json,
-        'breaks_by_date': breaks_by_date,
-        'breaks_by_date_json': breaks_by_date_json,
-        'work_form': work_form,
-        'prev_year': prev_year,
-        'prev_month': prev_month,
-        'next_year': next_year,
-        'next_month': next_month,
-        'today': today.isoformat(),
-        'view_mode': view_mode,
-        'journal_return_url': journal_return_url,
-    }
-    if view_mode == 'week':
-        # Перерывы для недельного вида + ячейки сетки, попадающие в перерыв (для жёлтой подсветки)
-        breaks_week = MasterBreak.objects.filter(master=master, date__gte=week_start, date__lte=week_end).order_by('date', 'time_from')
-        breaks_by_date_week = {}
-        break_cells_week = {}  # date_str -> { time_slot: True } для ячеек в перерыве
-        for br in breaks_week:
-            key = br.date.isoformat()
-            if key not in breaks_by_date_week:
-                breaks_by_date_week[key] = []
-            breaks_by_date_week[key].append({
-                'id': br.id, 'time_from': br.time_from.strftime('%H:%M'), 'time_to': br.time_to.strftime('%H:%M'),
-            })
-            for slot in time_slots:
-                t_slot = datetime.strptime(slot, '%H:%M').time()
-                if br.time_from <= t_slot < br.time_to:
-                    break_cells_week.setdefault(key, {})[slot] = True
-        break_cells_list = [d + '|' + t for d, slots in break_cells_week.items() for t in slots]
-        context.update({
-            'week_dates': week_dates_data,
-            'time_slots': time_slots,
-            'week_label': week_label,
-            'week_start': week_start.isoformat(),
-            'prev_week': prev_week.isoformat(),
-            'next_week': next_week.isoformat(),
-            'appointments_week': appointments_week,
-            'appointments_week_json': json.dumps(appointments_week),
-            'week_appointments_by_date': week_appointments_by_date,
-            'week_appointments_by_date_json': json.dumps(week_appointments_by_date),
-            'days_off_week': days_off_week,
-            'days_off_week_json': json.dumps(list(days_off_week)),
-            'breaks_by_date': breaks_by_date_week,
-            'breaks_by_date_json': json.dumps(breaks_by_date_week),
-            'break_cells_week': break_cells_week,
-            'break_cells_list': break_cells_list,
-        })
-    return render(request, 'cabinet_journal.html', context)
-
-
-@require_POST
-def cabinet_add_appointment(request):
-    """Мастер создаёт новую запись прямо из журнала."""
-    master = _get_master(request)
-    if not master:
-        return redirect('register_master')
-    date_str = request.POST.get('date', '').strip()
-    time_str = request.POST.get('time', '').strip()
-    client_name = request.POST.get('client_name', '').strip()
-    client_phone = request.POST.get('client_phone', '').strip()
-    comment = request.POST.get('comment', '').strip()
-    next_url = (request.POST.get('next', '') or '').strip()
-    if not all([date_str, time_str, client_name, client_phone]):
-        messages.error(request, 'Укажите дату, время, имя и телефон клиента')
-        return redirect(next_url or 'cabinet_journal')
-    ok_phone, err_phone = validate_phone(client_phone, required=True)
-    if not ok_phone:
-        messages.error(request, err_phone)
-        return redirect(next_url or 'cabinet_journal')
-    if master.salon and SalonBlacklist.objects.filter(
-        salon=master.salon,
-        phone_normalized=normalize_phone(client_phone),
-    ).exists():
-        messages.error(request, 'Запись с этого номера недоступна (номер в чёрном списке)')
-        return redirect(next_url or 'cabinet_journal')
-    try:
-        date_obj = datetime.strptime(date_str, '%Y-%m-%d').date()
-        time_obj = datetime.strptime(time_str, '%H:%M').time()
-    except (ValueError, TypeError):
-        messages.error(request, 'Неверный формат даты или времени')
-        return redirect(next_url or 'cabinet_journal')
-    if is_past_slot(date_obj, time_obj):
-        messages.error(request, 'Нельзя создать запись на прошедшее время')
-        return redirect(next_url or 'cabinet_journal')
-    duration = 60
-    ok, msg = check_slot_available(master, date_obj, time_obj, duration)
-    if not ok:
-        messages.error(request, msg)
-        return redirect(next_url or 'cabinet_journal')
-    pretty_phone = format_phone_pretty(client_phone)
-    apt = Appointment.objects.create(
-        master=master,
-        client_name=client_name,
-        client_phone=pretty_phone,
-        date=date_obj,
-        time=time_obj,
-        comment=comment,
-    )
-    notifications.notify_appointment_created(apt)
-    messages.success(request, 'Запись создана')
-    return redirect(next_url or 'cabinet_journal')
-
+# (cabinet_journal, cabinet_add_appointment, cabinet_edit/delete/complete/no_show_appointment перенесены в appointments.views)
 
 @require_GET
 def cabinet_search_clients(request):
@@ -1157,6 +624,31 @@ def cabinet_edit_salon(request):
                     work.delete()
                     messages.success(request, 'Работа удалена')
             return redirect('cabinet_edit_salon')
+        if form_type == 'delete_salon_photo' and can_edit_salon:
+            try:
+                photo_id = request.POST.get('photo_id')
+                if photo_id:
+                    photo = SalonPhoto.objects.filter(id=photo_id, salon=salon).first()
+                    if photo:
+                        photo.delete()
+                        messages.success(request, 'Фото удалено')
+            except OperationalError:
+                messages.error(request, 'Галерея фото пока недоступна. Выполните: python manage.py migrate')
+            return redirect('cabinet_edit_salon')
+        if form_type == 'add_salon_photo' and can_edit_salon:
+            try:
+                count = SalonPhoto.objects.filter(salon=salon).count()
+                if count < 4 and request.FILES.get('image'):
+                    photo = SalonPhoto.objects.create(salon=salon, image=request.FILES['image'], order=count)
+                    if count == 0 and not salon.image:
+                        salon.image = photo.image
+                        salon.save(update_fields=['image'])
+                    messages.success(request, 'Фото добавлено')
+                elif count >= 4:
+                    messages.error(request, 'Можно добавить не более 4 фото')
+            except OperationalError:
+                messages.error(request, 'Галерея фото пока недоступна. Выполните: python manage.py migrate')
+            return redirect('cabinet_edit_salon')
         if form_type == 'add_work':
             add_work_form = MasterWorkForm(request.POST, request.FILES)
             if add_work_form.is_valid():
@@ -1205,10 +697,15 @@ def cabinet_edit_salon(request):
                 salon.save()
                 messages.success(request, 'Салон обновлён')
                 return redirect('cabinet_edit_salon')
+    try:
+        salon_photos = list(SalonPhoto.objects.filter(salon=salon).order_by('order', 'id'))
+    except OperationalError:
+        salon_photos = []
     return render(request, 'cabinet_edit_salon.html', {
         'salon': salon,
         'master': master,
         'can_edit_salon': can_edit_salon,
+        'salon_photos': salon_photos,
         'masters_list': masters_list,
         'services_list': services_list,
         'master_works': master_works,
@@ -1216,117 +713,6 @@ def cabinet_edit_salon(request):
         'add_service_form': add_service_form,
         'add_work_form': add_work_form,
     })
-
-
-# --- Cabinet Edit/Delete/Complete Appointment ---
-@require_http_methods(["GET", "POST"])
-def cabinet_edit_appointment(request, appointment_id):
-    """Редактирование записи мастером"""
-    master = _get_master(request)
-    if not master:
-        return redirect('register_master')
-    apt = get_object_or_404(Appointment, id=appointment_id, master=master)
-    if request.method == 'POST':
-        form = AppointmentEditForm(request.POST, master=master, appointment=apt)
-        if form.is_valid():
-            new_date = form.cleaned_data['date']
-            new_time = form.cleaned_data['time']
-            if is_past_slot(new_date, new_time):
-                messages.error(request, 'Нельзя перенести запись на прошедшее время')
-            else:
-                duration = 60
-                if 'services' in form.cleaned_data and form.cleaned_data['services']:
-                    svc_qs = Service.objects.filter(id__in=form.cleaned_data['services'])
-                    duration = sum(s.duration_minutes for s in svc_qs) or 60
-                ok, msg = check_slot_available(
-                    master, new_date, new_time, duration, exclude_appointment_id=apt.id
-                )
-                if not ok:
-                    messages.error(request, msg)
-                    next_val = request.POST.get('next', '').strip()
-                    return render(request, 'cabinet_edit_appointment.html', {
-                        'form': form, 'appointment': apt, 'master': master,
-                        'journal_next': next_val if _safe_journal_redirect(next_val) else '',
-                    })
-                apt.client_name = form.cleaned_data['client_name']
-                apt.client_phone = format_phone_pretty(form.cleaned_data['client_phone'])
-                apt.date = new_date
-                apt.time = new_time
-                apt.comment = form.cleaned_data.get('comment', '')
-                apt.save()
-                if 'services' in form.cleaned_data and form.cleaned_data['services']:
-                    apt.services.set(Service.objects.filter(id__in=form.cleaned_data['services']))
-                    apt.total_price = sum(s.price for s in apt.services.all())
-                    apt.save()
-                messages.success(request, 'Запись обновлена')
-                next_url = _safe_journal_redirect(request.POST.get('next', '').strip())
-                return redirect(next_url) if next_url else redirect('cabinet_journal')
-        next_val = request.POST.get('next', '').strip()
-        return render(request, 'cabinet_edit_appointment.html', {
-            'form': form, 'appointment': apt, 'master': master,
-            'journal_next': next_val if _safe_journal_redirect(next_val) else '',
-        })
-    next_param = request.GET.get('next', '').strip()
-    form = AppointmentEditForm(initial={
-        'client_name': apt.client_name, 'client_phone': apt.client_phone,
-        'date': apt.date, 'time': apt.time, 'comment': apt.comment,
-    }, master=master, appointment=apt)
-    if apt.services.exists() and 'services' in form.fields:
-        form.initial['services'] = list(apt.services.values_list('id', flat=True))
-    return render(request, 'cabinet_edit_appointment.html', {
-        'form': form, 'appointment': apt, 'master': master,
-        'journal_next': next_param if _safe_journal_redirect(next_param) else '',
-    })
-
-
-def _safe_journal_redirect(next_url):
-    """Редирект в журнал: next_url допустим только если путь /cabinet/journal/."""
-    if next_url and next_url.startswith('/cabinet/journal'):
-        return next_url
-    return None
-
-
-@require_POST
-def cabinet_delete_appointment(request, appointment_id):
-    """Отмена записи мастером"""
-    master = _get_master(request)
-    if not master:
-        return redirect('register_master')
-    apt = get_object_or_404(Appointment, id=appointment_id, master=master)
-    apt.status = 'cancelled'
-    apt.save()
-    notifications.notify_appointment_cancelled(apt, cancelled_by_client=False)
-    messages.success(request, 'Запись отменена')
-    next_url = _safe_journal_redirect(request.POST.get('next', '').strip())
-    return redirect(next_url) if next_url else redirect('cabinet_journal')
-
-
-@require_POST
-def cabinet_complete_appointment(request, appointment_id):
-    """Отметить запись как выполненную"""
-    master = _get_master(request)
-    if not master:
-        return redirect('register_master')
-    apt = get_object_or_404(Appointment, id=appointment_id, master=master)
-    apt.status = 'completed'
-    apt.save()
-    messages.success(request, 'Запись отмечена как выполненная')
-    next_url = _safe_journal_redirect(request.POST.get('next', '').strip())
-    return redirect(next_url) if next_url else redirect('cabinet_journal')
-
-
-@require_POST
-def cabinet_no_show_appointment(request, appointment_id):
-    """Отметить запись: клиент не явился"""
-    master = _get_master(request)
-    if not master:
-        return redirect('register_master')
-    apt = get_object_or_404(Appointment, id=appointment_id, master=master)
-    apt.status = 'no_show'
-    apt.save()
-    messages.success(request, 'Запись отмечена: клиент не явился')
-    next_url = _safe_journal_redirect(request.POST.get('next', '').strip())
-    return redirect(next_url) if next_url else redirect('cabinet_journal')
 
 
 @require_POST
@@ -1340,7 +726,7 @@ def cabinet_add_break(request):
     time_to_str = request.POST.get('time_to', '').strip()
     if not all([date_str, time_from_str, time_to_str]):
         messages.error(request, 'Укажите дату, начало и конец перерыва')
-        next_url = _safe_journal_redirect(request.POST.get('next', '').strip())
+        next_url = safe_journal_redirect(request.POST.get('next', '').strip())
         return redirect(next_url) if next_url else redirect('cabinet_journal')
     try:
         from datetime import datetime as dt_parse
@@ -1354,7 +740,7 @@ def cabinet_add_break(request):
             messages.success(request, 'Перерыв добавлен')
     except ValueError:
         messages.error(request, 'Неверный формат даты или времени')
-    next_url = _safe_journal_redirect(request.POST.get('next', '').strip())
+    next_url = safe_journal_redirect(request.POST.get('next', '').strip())
     return redirect(next_url) if next_url else redirect('cabinet_journal')
 
 
@@ -1367,7 +753,7 @@ def cabinet_remove_break(request, break_id):
     br = get_object_or_404(MasterBreak, id=break_id, master=master)
     br.delete()
     messages.success(request, 'Перерыв удалён')
-    next_url = _safe_journal_redirect(request.POST.get('next', '').strip())
+    next_url = safe_journal_redirect(request.POST.get('next', '').strip())
     return redirect(next_url) if next_url else redirect('cabinet_journal')
 
 
@@ -1515,184 +901,6 @@ def cabinet_remove_blacklist(request, blacklist_id):
     entry.delete()
     messages.success(request, 'Номер удалён из чёрного списка')
     return redirect('cabinet')
-
-
-# --- Cabinet Finances ---
-def cabinet_finances(request):
-    """Финансы салона: общий доход и по каждому мастеру"""
-    master = _get_master(request)
-    if not master or not master.salon:
-        return redirect('cabinet')
-    salon = master.salon
-    salon_masters = Master.objects.filter(salon=salon).order_by('name')
-    # Фильтр по мастеру (для просмотра прибыли конкретного)
-    master_id = request.GET.get('master_id', '').strip()
-    selected_master = None
-    if master_id:
-        try:
-            mid = int(master_id)
-            selected_master = salon_masters.filter(id=mid).first()
-        except ValueError:
-            pass
-    # Записи салона (все мастера)
-    salon_appointments = Appointment.objects.filter(master__salon=salon)
-    completed_all = salon_appointments.filter(status='completed')
-    future_all = salon_appointments.filter(date__gte=date.today()).exclude(status='cancelled')
-    total_income_all = sum(a.total_price for a in completed_all)
-    future_income_all = sum(a.total_price for a in future_all)
-    # По каждому мастеру: прибыль (выполненные) и будущие
-    masters_stats = []
-    for m in salon_masters:
-        comp = completed_all.filter(master=m)
-        fut = future_all.filter(master=m)
-        masters_stats.append({
-            'master': m,
-            'total_income': sum(a.total_price for a in comp),
-            'future_income': sum(a.total_price for a in fut),
-            'completed_count': comp.count(),
-        })
-    # Список выполненных для отображения (все или по выбранному мастеру)
-    if selected_master:
-        completed_list = completed_all.filter(master=selected_master).order_by('-date', '-time')
-        total_income_display = sum(a.total_price for a in completed_list)
-        future_list = future_all.filter(master=selected_master)
-        future_income_display = sum(a.total_price for a in future_list)
-    else:
-        completed_list = completed_all.order_by('-date', '-time')
-        total_income_display = total_income_all
-        future_income_display = future_income_all
-    return render(request, 'cabinet_finances.html', {
-        'master': master,
-        'salon': salon,
-        'salon_masters': salon_masters,
-        'masters_stats': masters_stats,
-        'selected_master': selected_master,
-        'completed': completed_list,
-        'total_income': total_income_display,
-        'future_income': future_income_display,
-        'total_income_all': total_income_all,
-        'future_income_all': future_income_all,
-    })
-
-
-# --- Cabinet Stats / Analytics ---
-def cabinet_stats(request):
-    """Статистика и аналитика: записи за период, явка/отмены, популярные услуги, загрузка по дням и времени"""
-    master = _get_master(request)
-    if not master or not master.salon:
-        return redirect('cabinet')
-    salon = master.salon
-    salon_masters = Master.objects.filter(salon=salon).order_by('name')
-
-    # Период: по умолчанию последние 30 дней
-    today = date.today()
-    date_to = today
-    date_from = today - timedelta(days=30)
-    if request.GET.get('date_from'):
-        try:
-            date_from = datetime.strptime(request.GET['date_from'], '%Y-%m-%d').date()
-        except ValueError:
-            pass
-    if request.GET.get('date_to'):
-        try:
-            date_to = datetime.strptime(request.GET['date_to'], '%Y-%m-%d').date()
-        except ValueError:
-            pass
-    if date_from > date_to:
-        date_from, date_to = date_to, date_from
-
-    # Даты для кнопок «текущий месяц» и «предыдущий месяц»
-    first_day_cur = today.replace(day=1)
-    last_day_prev = first_day_cur - timedelta(days=1)
-    first_day_prev = last_day_prev.replace(day=1)
-
-    # Фильтр по мастеру (как в финансах)
-    master_id = request.GET.get('master_id', '').strip()
-    selected_master = None
-    if master_id:
-        try:
-            mid = int(master_id)
-            selected_master = salon_masters.filter(id=mid).first()
-        except ValueError:
-            pass
-
-    base_qs = Appointment.objects.filter(master__salon=salon, date__gte=date_from, date__lte=date_to)
-    if selected_master:
-        base_qs = base_qs.filter(master=selected_master)
-
-    total_count = base_qs.count()
-    completed_count = base_qs.filter(status='completed').count()
-    cancelled_count = base_qs.filter(status='cancelled').count()
-    resolved_count = completed_count + cancelled_count  # для расчёта процентов явки/отмен
-    show_pct = round(completed_count / resolved_count * 100, 1) if resolved_count else 0
-    cancel_pct = round(cancelled_count / resolved_count * 100, 1) if resolved_count else 0
-
-    # Популярные услуги за период (только выполненные записи)
-    popular_services_qs = Service.objects.filter(
-        appointments__master__salon=salon,
-        appointments__date__gte=date_from,
-        appointments__date__lte=date_to,
-        appointments__status='completed',
-    )
-    if selected_master:
-        popular_services_qs = popular_services_qs.filter(appointments__master=selected_master)
-    popular_services = (
-        popular_services_qs.annotate(apt_count=Count('appointments', distinct=True))
-        .order_by('-apt_count')[:15]
-    )
-
-    # Загрузка по дням недели (1=Пн .. 7=Вс)
-    by_weekday_qs = (
-        base_qs.annotate(wd=ExtractIsoWeekDay('date'))
-        .values('wd')
-        .annotate(cnt=Count('id'))
-        .order_by('wd')
-    )
-    weekday_names = {1: 'Пн', 2: 'Вт', 3: 'Ср', 4: 'Чт', 5: 'Пт', 6: 'Сб', 7: 'Вс'}
-    by_weekday = [{'day': weekday_names.get(r['wd'], str(r['wd'])), 'count': r['cnt']} for r in by_weekday_qs]
-    max_weekday_count = max((w['count'] for w in by_weekday), default=1)
-
-    # Загрузка по времени суток (час 0–23)
-    by_hour_qs = (
-        base_qs.annotate(h=ExtractHour('time'))
-        .values('h')
-        .annotate(cnt=Count('id'))
-        .order_by('h')
-    )
-    by_hour = [{'hour': r['h'], 'count': r['cnt']} for r in by_hour_qs]
-    max_hour_count = max((h['count'] for h in by_hour), default=1)
-
-    # Определяем активную вкладку периода
-    period_custom = request.GET.get('period') == 'custom'
-    period_tab = 'custom'
-    if not period_custom and date_from == first_day_cur and date_to == today:
-        period_tab = 'current_month'
-    elif not period_custom and date_from == first_day_prev and date_to == last_day_prev:
-        period_tab = 'prev_month'
-
-    return render(request, 'cabinet_stats.html', {
-        'master': master,
-        'salon': salon,
-        'salon_masters': salon_masters,
-        'selected_master': selected_master,
-        'date_from': date_from,
-        'date_to': date_to,
-        'period_tab': period_tab,
-        'first_day_cur': first_day_cur,
-        'last_day_prev': last_day_prev,
-        'first_day_prev': first_day_prev,
-        'today': today,
-        'total_count': total_count,
-        'completed_count': completed_count,
-        'cancelled_count': cancelled_count,
-        'show_pct': show_pct,
-        'cancel_pct': cancel_pct,
-        'popular_services': popular_services,
-        'by_weekday': by_weekday,
-        'by_hour': by_hour,
-        'max_weekday_count': max_weekday_count,
-        'max_hour_count': max_hour_count,
-    })
 
 
 # --- Uploads ---

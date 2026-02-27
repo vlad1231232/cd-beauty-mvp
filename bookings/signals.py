@@ -5,7 +5,9 @@ from django.db.models.signals import post_save
 from django.dispatch import receiver
 
 from .image_utils import compress_image
-from .models import Master, MasterWork, Salon, Service, UserProfile
+from accounts.models import UserProfile
+from salons.models import Master, MasterWork, Salon, SalonPhoto
+from services.models import Service
 
 
 def _compress_field(instance, field_name):
@@ -42,4 +44,9 @@ def compress_master_work_image(sender, instance, **kwargs):
 
 @receiver(post_save, sender=Service)
 def compress_service_image(sender, instance, **kwargs):
+    _compress_field(instance, 'image')
+
+
+@receiver(post_save, sender=SalonPhoto)
+def compress_salon_photo_image(sender, instance, **kwargs):
     _compress_field(instance, 'image')

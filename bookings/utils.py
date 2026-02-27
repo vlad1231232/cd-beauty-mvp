@@ -13,7 +13,7 @@ def get_role(user):
     """
     if not user or not user.is_authenticated:
         return 'anonymous'
-    from .models import Master, Salon
+    from salons.models import Master, Salon
     if Salon.objects.filter(owner=user).exists():
         return 'owner'
     if Master.objects.filter(user=user).exists():
@@ -24,6 +24,21 @@ def get_role(user):
 def is_salon_owner(user, salon):
     """Проверка: пользователь — владелец данного салона."""
     return user and user.is_authenticated and salon and getattr(salon, 'owner_id', None) == user.id
+
+
+def get_request_master(request):
+    """Получить мастера текущего пользователя (для кабинета)."""
+    if not request.user.is_authenticated:
+        return None
+    from salons.models import Master
+    return Master.objects.filter(user=request.user).first()
+
+
+def safe_journal_redirect(next_url):
+    """Редирект в журнал: next_url допустим только если путь /cabinet/journal/."""
+    if next_url and next_url.startswith('/cabinet/journal'):
+        return next_url
+    return None
 
 
 import re
@@ -98,7 +113,7 @@ def get_master_client_segments(master):
     Возвращает: {'permanent': [...], 'sleeping': [...], 'lost': [...]}
     Каждый элемент: {'client_name', 'client_phone', 'last_visit', 'visits_count'}.
     """
-    from .models import Appointment
+    from appointments.models import Appointment
     from django.db.models import Max, Count
     today = timezone.now().date()
     completed = Appointment.objects.filter(master=master, status='completed')
@@ -137,7 +152,7 @@ def get_master_client_segments(master):
 
 def _get_busy_intervals_from_breaks(master, slot_date):
     """Интервалы перерывов мастера на дату: список (start_dt, end_dt)."""
-    from .models import MasterBreak
+    from salons.models import MasterBreak
     busy = []
     for br in MasterBreak.objects.filter(master=master, date=slot_date):
         start_dt = datetime.combine(slot_date, br.time_from)
@@ -153,7 +168,8 @@ def check_slot_available(master, slot_date, slot_time, duration_minutes, exclude
     Учитывает: выходные, рабочие часы, перерывы, пересечения с другими записями.
     Возвращает (ok: bool, error_message: str).
     """
-    from .models import Appointment, MasterDayOff
+    from salons.models import MasterDayOff
+    from appointments.models import Appointment
 
     # Выходной
     if MasterDayOff.objects.filter(master=master, date=slot_date).exists():
@@ -211,7 +227,8 @@ def get_slots_with_availability(master, slot_date, step_minutes=30, booking_dura
     начатая в это время, не пересекается с записями, перерывами и укладывается в рабочие часы.
     Возвращает список {"time": "HH:MM", "free": bool}.
     """
-    from .models import Appointment, MasterDayOff
+    from salons.models import MasterDayOff
+    from appointments.models import Appointment
 
     if MasterDayOff.objects.filter(master=master, date=slot_date).exists():
         return []
